@@ -1,0 +1,53 @@
+
+{
+  "options": {
+    "step": {
+      "init": {
+        "title": "AreaGuard Einstellungen",
+        "menu_options": {
+          "general": "Allgemeine Einstellungen",
+          "notifications": "Benachrichtigungen"
+        }
+      },
+      "general": {
+        "title": "Allgemeine Einstellungen",
+        "data": {
+          "name": "Name",
+          "area_id": "Bereich",
+          "battery_warning": "Batteriewarnung ab",
+          "battery_critical": "Kritischer Batteriestand ab",
+          "monitor_availability": "Geräteverfügbarkeit überwachen"
+        }
+      },
+      "notifications": {
+        "title": "Benachrichtigungen",
+        "menu_options": {
+          "notification_settings": "Benachrichtigungseinstellungen",
+          "test_notification": "Testbenachrichtigung senden"
+        }
+      },
+      "notification_settings": {
+        "title": "Benachrichtigungseinstellungen",
+        "data": {
+          "notifications_enabled": "Benachrichtigungen aktivieren",
+          "notification_service": "Empfänger",
+          "notify_battery_warning": "Batteriewarnungen",
+          "notify_battery_critical": "Kritische Batteriewarnungen",
+          "notify_offline": "Offline-Meldungen",
+          "notify_recovery": "Wiederherstellungsmeldungen"
+        }
+      },
+      "test_notification": {
+        "title": "Testbenachrichtigung",
+        "description": "Ausgewählter Benachrichtigungsdienst: {service}\n\nBeim Absenden wird eine Testnachricht verschickt."
+      }
+    },
+    "abort": {
+      "test_notification_sent": "Testbenachrichtigung wurde gesendet."
+    },
+    "error": {
+      "no_notification_service": "Bitte wähle zuerst einen Benachrichtigungsdienst aus.",
+      "notifications_disabled": "Bitte aktiviere zuerst die Benachrichtigungen."
+    }
+  }
+}

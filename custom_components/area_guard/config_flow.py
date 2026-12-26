@@ -13,8 +13,19 @@ from .const import (
     CONF_BATTERY_WARNING,
     CONF_BATTERY_CRITICAL,
     CONF_MONITOR_AVAILABILITY,
+    CONF_NOTIFICATIONS_ENABLED,
+    CONF_NOTIFICATION_SERVICE,
+    CONF_NOTIFY_BATTERY_WARNING,
+    CONF_NOTIFY_BATTERY_CRITICAL,
+    CONF_NOTIFY_OFFLINE,
+    CONF_NOTIFY_RECOVERY,
     DEFAULT_BATTERY_WARNING,
     DEFAULT_BATTERY_CRITICAL,
+    DEFAULT_NOTIFICATIONS_ENABLED,
+    DEFAULT_NOTIFY_BATTERY_WARNING,
+    DEFAULT_NOTIFY_BATTERY_CRITICAL,
+    DEFAULT_NOTIFY_OFFLINE,
+    DEFAULT_NOTIFY_RECOVERY,
 )
 
 
@@ -127,7 +138,18 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
     """Handle AreaGuard options."""
 
     async def async_step_init(self, user_input=None):
-        """Manage AreaGuard options."""
+        """Show the main options menu."""
+
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=[
+                "general",
+                "notifications",
+            ],
+        )
+
+    async def async_step_general(self, user_input=None):
+        """Manage general AreaGuard settings."""
 
         if user_input is not None:
             self.hass.config_entries.async_update_entry(
@@ -137,7 +159,10 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
 
             return self.async_create_entry(
                 title="",
-                data=user_input,
+                data={
+                    **self.config_entry.options,
+                    **user_input,
+                },
             )
 
         current_settings = {
@@ -198,6 +223,166 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
         })
 
         return self.async_show_form(
-            step_id="init",
+            step_id="general",
             data_schema=data_schema,
+        )
+
+    async def async_step_notifications(self, user_input=None):
+        """Show the notification submenu."""
+
+        return self.async_show_menu(
+            step_id="notifications",
+            menu_options=[
+                "notification_settings",
+                "test_notification",
+            ],
+        )
+
+    async def async_step_notification_settings(self, user_input=None):
+        """Manage notification settings."""
+
+        if user_input is not None:
+            return self.async_create_entry(
+                title="",
+                data={
+                    **self.config_entry.options,
+                    **user_input,
+                },
+            )
+
+        current_settings = {
+            **self.config_entry.data,
+            **self.config_entry.options,
+        }
+
+        data_schema = vol.Schema({
+            vol.Required(
+                CONF_NOTIFICATIONS_ENABLED,
+                default=current_settings.get(
+                    CONF_NOTIFICATIONS_ENABLED,
+                    DEFAULT_NOTIFICATIONS_ENABLED,
+                ),
+            ): selector.BooleanSelector(),
+
+            vol.Optional(
+                CONF_NOTIFICATION_SERVICE,
+                default=current_settings.get(
+                    CONF_NOTIFICATION_SERVICE,
+                    "",
+                ),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        {
+                            "label": f"notify.{service}",
+                            "value": f"notify.{service}",
+                        }
+                        for service in self.hass.services.async_services_for_domain(
+                            "notify"
+                        )
+                    ],
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+
+            vol.Required(
+                CONF_NOTIFY_BATTERY_WARNING,
+                default=current_settings.get(
+                    CONF_NOTIFY_BATTERY_WARNING,
+                    DEFAULT_NOTIFY_BATTERY_WARNING,
+                ),
+            ): selector.BooleanSelector(),
+
+            vol.Required(
+                CONF_NOTIFY_BATTERY_CRITICAL,
+                default=current_settings.get(
+                    CONF_NOTIFY_BATTERY_CRITICAL,
+                    DEFAULT_NOTIFY_BATTERY_CRITICAL,
+                ),
+            ): selector.BooleanSelector(),
+
+            vol.Required(
+                CONF_NOTIFY_OFFLINE,
+                default=current_settings.get(
+                    CONF_NOTIFY_OFFLINE,
+                    DEFAULT_NOTIFY_OFFLINE,
+                ),
+            ): selector.BooleanSelector(),
+
+            vol.Required(
+                CONF_NOTIFY_RECOVERY,
+                default=current_settings.get(
+                    CONF_NOTIFY_RECOVERY,
+                    DEFAULT_NOTIFY_RECOVERY,
+                ),
+            ): selector.BooleanSelector(),
+        })
+
+        return self.async_show_form(
+            step_id="notification_settings",
+            data_schema=data_schema,
+        )
+
+    async def async_step_test_notification(self, user_input=None):
+        """Send a test notification."""
+
+        current_settings = {
+            **self.config_entry.data,
+            **self.config_entry.options,
+        }
+
+        notification_service = current_settings.get(
+            CONF_NOTIFICATION_SERVICE
+        )
+
+        notifications_enabled = current_settings.get(
+            CONF_NOTIFICATIONS_ENABLED,
+            DEFAULT_NOTIFICATIONS_ENABLED,
+        )
+
+        if user_input is not None:
+
+            if not notification_service:
+                return self.async_show_form(
+                    step_id="test_notification",
+                    data_schema=vol.Schema({}),
+                    errors={
+                        "base": "no_notification_service"
+                    },
+                )
+
+            if not notifications_enabled:
+                return self.async_show_form(
+                    step_id="test_notification",
+                    data_schema=vol.Schema({}),
+                    errors={
+                        "base": "notifications_disabled"
+                    },
+                )
+
+            domain, service = notification_service.split(".", 1)
+
+            await self.hass.services.async_call(
+                domain,
+                service,
+                {
+                    "title": "AreaGuard",
+                    "message": (
+                        "Die Testbenachrichtigung wurde "
+                        "erfolgreich gesendet."
+                    ),
+                },
+                blocking=True,
+            )
+
+            return self.async_abort(
+                reason="test_notification_sent"
+            )
+
+        return self.async_show_form(
+            step_id="test_notification",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "service": notification_service or "Kein Dienst ausgewählt"
+            },
         )
