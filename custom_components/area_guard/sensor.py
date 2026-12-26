@@ -1,0 +1,206 @@
+
+from homeassistant.components.sensor import SensorEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, Event
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
+from .const import CONF_MONITOR_AVAILABILITY
+from .helpers import get_entry_settings
+
+from .battery import (
+    get_area_sensor_entities,
+    get_battery_entities,
+    get_low_battery_entities,
+    get_critical_battery_entities,
+    get_offline_battery_entities,
+    get_offline_devices,
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+):
+    """Set up AreaGuard sensors."""
+
+    settings = get_entry_settings(entry)
+
+    entities = [
+        AreaGuardBatteryCountSensor(entry),
+        AreaGuardBatteryWarningSensor(entry),
+        AreaGuardBatteryCriticalSensor(entry),
+    ]
+
+    if settings.get(CONF_MONITOR_AVAILABILITY, True):
+        entities.extend([
+            AreaGuardOfflineBatterySensor(entry),
+            AreaGuardOfflineDeviceSensor(entry),
+        ])
+
+    async_add_entities(entities)
+
+
+class AreaGuardBaseSensor(SensorEntity):
+    """Base class for AreaGuard sensors."""
+
+    def __init__(self, entry):
+        self._entry = entry
+        self._area_sensor_entities = []
+        self._unsub_state_listener = None
+
+    async def async_added_to_hass(self):
+        """Start monitoring the selected area."""
+
+        await self._refresh_entities()
+
+        self.async_on_remove(
+            self.hass.bus.async_listen(
+                er.EVENT_ENTITY_REGISTRY_UPDATED,
+                self._async_registry_changed,
+            )
+        )
+
+        self.async_on_remove(
+            self.hass.bus.async_listen(
+                dr.EVENT_DEVICE_REGISTRY_UPDATED,
+                self._async_registry_changed,
+            )
+        )
+
+        await self.async_update()
+        self.async_write_ha_state()
+
+    async def _refresh_entities(self):
+        """Refresh the monitored entities."""
+
+        if self._unsub_state_listener is not None:
+            self._unsub_state_listener()
+            self._unsub_state_listener = None
+
+        self._area_sensor_entities = await get_area_sensor_entities(
+            self.hass,
+            self._entry,
+        )
+
+        self._unsub_state_listener = async_track_state_change_event(
+            self.hass,
+            self._area_sensor_entities,
+            self._async_state_changed,
+        )
+
+    async def _async_registry_changed(self, event: Event):
+        """React to changes in the device or entity registry."""
+
+        await self._refresh_entities()
+        await self.async_update()
+        self.async_write_ha_state()
+
+    async def _async_state_changed(self, event: Event):
+        """React to state changes."""
+
+        await self.async_update()
+        self.async_write_ha_state()
+
+
+class AreaGuardBatteryCountSensor(AreaGuardBaseSensor):
+    """Sensor showing the number of battery entities."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Batteriegeräte"
+    _attr_icon = "mdi:battery"
+
+    def __init__(self, entry):
+        super().__init__(entry)
+        self._attr_native_value = 0
+        self._attr_unique_id = f"{entry.entry_id}_battery_count"
+
+    async def async_update(self):
+        battery_entities = await get_battery_entities(
+            self.hass,
+            self._entry,
+        )
+        self._attr_native_value = len(battery_entities)
+
+
+class AreaGuardBatteryWarningSensor(AreaGuardBaseSensor):
+    """Sensor showing the number of low battery entities."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Batteriewarnungen"
+    _attr_icon = "mdi:battery-alert"
+
+    def __init__(self, entry):
+        super().__init__(entry)
+        self._attr_native_value = 0
+        self._attr_unique_id = f"{entry.entry_id}_battery_warnings"
+
+    async def async_update(self):
+        low_battery_entities = await get_low_battery_entities(
+            self.hass,
+            self._entry,
+        )
+        self._attr_native_value = len(low_battery_entities)
+
+
+class AreaGuardBatteryCriticalSensor(AreaGuardBaseSensor):
+    """Sensor showing the number of critically low batteries."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Kritische Batterien"
+    _attr_icon = "mdi:battery-alert-variant-outline"
+
+    def __init__(self, entry):
+        super().__init__(entry)
+        self._attr_native_value = 0
+        self._attr_unique_id = f"{entry.entry_id}_battery_critical"
+
+    async def async_update(self):
+        critical_battery_entities = await get_critical_battery_entities(
+            self.hass,
+            self._entry,
+        )
+        self._attr_native_value = len(critical_battery_entities)
+
+
+class AreaGuardOfflineBatterySensor(AreaGuardBaseSensor):
+    """Sensor showing unavailable battery entities."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Offline-Batteriesensoren"
+    _attr_icon = "mdi:battery-off"
+
+    def __init__(self, entry):
+        super().__init__(entry)
+        self._attr_native_value = 0
+        self._attr_unique_id = f"{entry.entry_id}_offline_batteries"
+
+    async def async_update(self):
+        offline_entities = await get_offline_battery_entities(
+            self.hass,
+            self._entry,
+        )
+        self._attr_native_value = len(offline_entities)
+
+
+class AreaGuardOfflineDeviceSensor(AreaGuardBaseSensor):
+    """Sensor showing completely unavailable devices."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Offline-Geräte"
+    _attr_icon = "mdi:access-point-off"
+
+    def __init__(self, entry):
+        super().__init__(entry)
+        self._attr_native_value = 0
+        self._attr_unique_id = f"{entry.entry_id}_offline_devices"
+
+    async def async_update(self):
+        offline_devices = await get_offline_devices(
+            self.hass,
+            self._entry,
+        )
+        self._attr_native_value = len(offline_devices)

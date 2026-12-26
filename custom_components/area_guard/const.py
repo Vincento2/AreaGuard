@@ -1,0 +1,10 @@
+DOMAIN = "area_guard"
+CONF_NAME = "name"
+CONF_AREA_ID = "area_id"
+
+CONF_BATTERY_WARNING = "battery_warning"
+CONF_BATTERY_CRITICAL = "battery_critical"
+CONF_MONITOR_AVAILABILITY = "monitor_availability"
+
+DEFAULT_BATTERY_WARNING = 25
+DEFAULT_BATTERY_CRITICAL = 10
