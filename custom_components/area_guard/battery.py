@@ -1,4 +1,3 @@
-
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -94,14 +93,14 @@ async def get_low_battery_entities(hass: HomeAssistant, entry):
         except (TypeError, ValueError):
             continue
 
-        if critical_threshold <= battery_level < warning_threshold:
+        if critical_threshold < battery_level <= warning_threshold:
             low_battery_entities.append(entity_id)
 
     return low_battery_entities
 
 
 async def get_critical_battery_entities(hass: HomeAssistant, entry):
-    """Ermittelt Batteriegeräte unterhalb des kritischen Grenzwertes."""
+    """Ermittelt Batteriegeräte am oder unterhalb des kritischen Grenzwertes."""
 
     settings = get_entry_settings(entry)
 
@@ -126,7 +125,7 @@ async def get_critical_battery_entities(hass: HomeAssistant, entry):
         except (TypeError, ValueError):
             continue
 
-        if battery_level < critical_threshold:
+        if battery_level <= critical_threshold:
             critical_battery_entities.append(entity_id)
 
     return critical_battery_entities

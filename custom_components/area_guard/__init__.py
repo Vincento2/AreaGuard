@@ -3,6 +3,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .notifications import async_setup_notifications
 
 
 async def async_setup_entry(
@@ -15,6 +16,13 @@ async def async_setup_entry(
         entry,
         ["sensor"],
     )
+
+    unsubscribe_notifications = await async_setup_notifications(
+        hass,
+        entry,
+    )
+
+    entry.async_on_unload(unsubscribe_notifications)
 
     entry.async_on_unload(
         entry.add_update_listener(async_reload_entry)

@@ -7,15 +7,15 @@ AreaGuard hilft dabei, den Überblick über den Zustand von Geräten in Home Ass
 ## Funktionen
 
 - **Automatische Erkennung:** Findet Batteriesensoren anhand ihrer Zuordnung zu einem Home-Assistant-Bereich.
-- **Batteriewarnungen:** Erkennt Geräte, deren Batteriestand unter einen konfigurierbaren Grenzwert fällt.
+- **Batteriewarnungen:** Erkennt Geräte, deren Batteriestand den konfigurierbaren Warnwert erreicht oder unterschreitet.
 - **Kritische Batterien:** Erkennt besonders niedrige Batteriestände anhand eines eigenen Grenzwertes.
+- **Benachrichtigungen:** Verschickt automatisch Benachrichtigungen bei neuen normalen und kritischen Batteriewarnungen.
+- **Doppelte Nachrichten vermeiden:** Benachrichtigungen werden nur bei einem Statuswechsel versendet.
+- **Statusspeicherung:** Bereits aktive Warnungen bleiben auch nach einem Home-Assistant-Neustart erhalten, ohne erneut eine Nachricht auszulösen.
+- **Testbenachrichtigung:** Ermöglicht das Überprüfen des ausgewählten Benachrichtigungsdienstes.
 - **Offline-Erkennung:** Erkennt nicht erreichbare Batteriesensoren und vollständig offline befindliche Geräte.
 - **Flexible Konfiguration:** Bereich, Anzeigename und Grenzwerte lassen sich individuell einstellen.
 - **Optionale Überwachung:** Die Offline-Erkennung kann bei Bedarf deaktiviert werden.
-- **Benachrichtigungseinstellungen:** Benachrichtigungen lassen sich für jede AreaGuard-Instanz individuell konfigurieren.
-- **Individuelle Empfänger:** Auswahl eines vorhandenen Home-Assistant-Benachrichtigungsdienstes.
-- **Benachrichtigungskategorien:** Warnungen, kritische Batteriestände, Offline-Meldungen und Wiederherstellungsmeldungen können separat aktiviert oder deaktiviert werden.
-- **Testbenachrichtigung:** Eine Testnachricht kann über die Einstellungen ausgelöst werden.
 
 ## Konfiguration
 
@@ -27,23 +27,31 @@ Bei der Einrichtung werden folgende Einstellungen vorgenommen:
 - Kritische Batterieschwelle (Standard: 10 %)
 - Aktivierung der Offline-Überwachung
 
-Die erkannten Geräte werden automatisch anhand ihrer Bereichszuordnung berücksichtigt.
+Die Benachrichtigungen können anschließend separat für jede AreaGuard-Instanz konfiguriert werden:
 
-### Benachrichtigungen
+- Aktivierung der Benachrichtigungen
+- Auswahl des Benachrichtigungsdienstes
+- Aktivierung normaler Batteriewarnungen
+- Aktivierung kritischer Batteriewarnungen
+- Testbenachrichtigung
 
-Die Benachrichtigungen können nach der Einrichtung über die AreaGuard-Optionen konfiguriert werden.
+## Benachrichtigungslogik
 
-Dabei stehen folgende Möglichkeiten zur Verfügung:
+AreaGuard unterscheidet zwischen drei Batteriezuständen:
 
-- Benachrichtigungen insgesamt aktivieren oder deaktivieren
-- Empfänger über vorhandene Home-Assistant-Benachrichtigungsdienste auswählen
-- Batteriewarnungen einzeln aktivieren oder deaktivieren
-- Kritische Batteriewarnungen einzeln aktivieren oder deaktivieren
-- Offline-Meldungen einzeln aktivieren oder deaktivieren
-- Wiederherstellungsmeldungen einzeln aktivieren oder deaktivieren
-- Testbenachrichtigung versenden
+- **Normal:** Batteriestand liegt über dem Warnwert.
+- **Warnung:** Batteriestand liegt zwischen Warnwert und kritischem Grenzwert, einschließlich des Warnwertes.
+- **Kritisch:** Batteriestand erreicht oder unterschreitet den kritischen Grenzwert.
 
-Die Einstellungen gelten jeweils für die betreffende AreaGuard-Instanz.
+Bei den Standardwerten von 25 % und 10 % gilt:
+
+- Über 25 %: Normal
+- Über 10 % bis einschließlich 25 %: Warnung
+- 10 % und darunter: Kritisch
+
+Eine Benachrichtigung wird nur ausgelöst, wenn ein Gerät einen neuen Warnstatus erreicht. Weitere Änderungen innerhalb desselben Status erzeugen keine zusätzlichen Nachrichten.
+
+Nach einer Erholung des Batteriestandes wird der Status zurückgesetzt. Bei einem erneuten Absinken kann wieder eine Benachrichtigung ausgelöst werden.
 
 ## Entwicklungsstand
 
@@ -55,4 +63,22 @@ Bereits umgesetzt:
 - Automatische Erkennung von Batteriesensoren
 - Bereichsbezogene Überwachung
 - Konfigurierbare Batterieschwellen
-- Getrennte Erfassung von Warnungen und kritischen
+- Getrennte Erfassung von Warnungen und kritischen Batterien
+- Erkennung nicht erreichbarer Batteriesensoren und Geräte
+- Automatische Aktualisierung bei Zustands- und Bereichsänderungen
+- Optionsdialog zur nachträglichen Anpassung der Einstellungen
+- Bereichsbezogene Benachrichtigungseinstellungen
+- Automatische normale und kritische Batteriebenachrichtigungen
+- Vermeidung doppelter Benachrichtigungen
+- Speicherung aktiver Warnstatus über Neustarts hinweg
+- Testfunktion für Benachrichtigungsdienste
+
+## Installation
+
+Eine reguläre Installation und Veröffentlichung über HACS ist derzeit noch nicht verfügbar.
+
+Während der Entwicklung kann AreaGuard manuell als Custom Integration installiert werden.
+
+## Geplante Weiterentwicklung
+
+AreaGuard wird schrittweise weiterentwickelt. Weitere Funktionen und Verbesserungen sind geplant.
