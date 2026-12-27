@@ -13,7 +13,7 @@ from .const import DOMAIN
 from .notifications import async_setup_notifications
 
 
-CARD_VERSION = "1.1.0"
+CARD_VERSION = "1.2.0"
 STATIC_URL = f"/{DOMAIN}"
 STATIC_DIR = Path(__file__).parent / "www"
 CARD_URL = f"{STATIC_URL}/area-guard-card.js?v={CARD_VERSION}"

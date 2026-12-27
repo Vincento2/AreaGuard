@@ -1,0 +1,99 @@
+
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Select Area",
+        "description": "Select the Home Assistant area that AreaGuard should monitor.",
+        "data": {
+          "area_id": "Area"
+        }
+      },
+      "name": {
+        "title": "Name AreaGuard",
+        "description": "Choose a name for this AreaGuard instance.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "battery": {
+        "title": "Configure Monitoring",
+        "description": "Set the battery thresholds and choose whether device availability should be monitored.",
+        "data": {
+          "battery_warning": "Battery warning threshold",
+          "battery_critical": "Critical battery threshold",
+          "monitor_availability": "Monitor device availability"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AreaGuard Settings",
+        "menu_options": {
+          "general": "General Settings",
+          "notifications": "Notifications"
+        }
+      },
+      "general": {
+        "title": "General Settings",
+        "data": {
+          "name": "Name",
+          "area_id": "Area",
+          "battery_warning": "Battery warning threshold",
+          "battery_critical": "Critical battery threshold",
+          "monitor_availability": "Monitor device availability"
+        }
+      },
+      "notifications": {
+        "title": "Notifications",
+        "menu_options": {
+          "notification_settings": "Notification Settings",
+          "test_notification": "Send Test Notification"
+        }
+      },
+      "notification_settings": {
+        "title": "Notification Settings",
+        "data": {
+          "notifications_enabled": "Enable notifications",
+          "notification_service": "Recipient",
+          "notify_battery_warning": "Battery warnings",
+          "notify_battery_critical": "Critical battery warnings",
+          "notify_offline": "Offline notifications",
+          "notify_recovery": "Recovery notifications"
+        }
+      },
+      "test_notification": {
+        "title": "Test Notification",
+        "description": "Selected notification service: {service}\n\nSubmitting this form will send a test notification."
+      }
+    },
+    "abort": {
+      "test_notification_sent": "Test notification sent successfully."
+    },
+    "error": {
+      "no_notification_service": "Please select a notification service first.",
+      "notifications_disabled": "Please enable notifications first."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery_count": {
+        "name": "Battery Devices"
+      },
+      "battery_warnings": {
+        "name": "Battery Warnings"
+      },
+      "battery_critical": {
+        "name": "Critical Batteries"
+      },
+      "offline_batteries": {
+        "name": "Offline Battery Sensors"
+      },
+      "offline_devices": {
+        "name": "Offline Devices"
+      }
+    }
+  }
+}

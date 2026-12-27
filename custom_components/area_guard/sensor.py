@@ -134,7 +134,7 @@ class AreaGuardBatteryCountSensor(AreaGuardBaseSensor):
     """Sensor showing the number of battery entities."""
 
     _attr_has_entity_name = True
-    _attr_name = "Batteriegeräte"
+    _attr_translation_key = "battery_count"
     _attr_icon = "mdi:battery"
     _sensor_type = "battery_count"
 
@@ -155,7 +155,7 @@ class AreaGuardBatteryWarningSensor(AreaGuardBaseSensor):
     """Sensor showing the number of low battery entities."""
 
     _attr_has_entity_name = True
-    _attr_name = "Batteriewarnungen"
+    _attr_translation_key = "battery_warnings"
     _attr_icon = "mdi:battery-alert"
     _sensor_type = "battery_warnings"
 
@@ -176,7 +176,7 @@ class AreaGuardBatteryCriticalSensor(AreaGuardBaseSensor):
     """Sensor showing the number of critically low batteries."""
 
     _attr_has_entity_name = True
-    _attr_name = "Kritische Batterien"
+    _attr_translation_key = "battery_critical"
     _attr_icon = "mdi:battery-alert-variant-outline"
     _sensor_type = "battery_critical"
 
@@ -197,7 +197,7 @@ class AreaGuardOfflineBatterySensor(AreaGuardBaseSensor):
     """Sensor showing unavailable battery entities."""
 
     _attr_has_entity_name = True
-    _attr_name = "Offline-Batteriesensoren"
+    _attr_translation_key = "offline_batteries"
     _attr_icon = "mdi:battery-off"
     _sensor_type = "offline_batteries"
 
@@ -218,7 +218,7 @@ class AreaGuardOfflineDeviceSensor(AreaGuardBaseSensor):
     """Sensor showing completely unavailable devices."""
 
     _attr_has_entity_name = True
-    _attr_name = "Offline-Geräte"
+    _attr_translation_key = "offline_devices"
     _attr_icon = "mdi:access-point-off"
     _sensor_type = "offline_devices"
 

@@ -1,5 +1,54 @@
 
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.2.0";
+
+const CARD_TRANSLATIONS = {
+  de: {
+    criticalBatteries: "Kritische Batterien",
+    warningsPresent: "Warnungen vorhanden",
+    devicesOffline: "Geräte offline",
+    dataUnavailable: "Daten nicht verfügbar",
+    allGood: "Alles in Ordnung",
+    batteryMonitoring: "Batterieüberwachung",
+    monitoredDevicesOverview: "Alle überwachten Geräte im Überblick",
+    devices: "Geräte",
+    ok: "OK",
+    warnings: "Warnungen",
+    critical: "Kritisch",
+    unknownArea: "Unbekannter Bereich",
+    selectInstance: "Wähle eine AreaGuard-Instanz aus.",
+    sensorsDetectedAutomatically: "Die zugehörigen Sensoren werden automatisch erkannt.",
+    noInstances: "Es wurden keine aktiven AreaGuard-Instanzen gefunden.",
+    area: "Bereich",
+  },
+  en: {
+    criticalBatteries: "Critical batteries",
+    warningsPresent: "Warnings detected",
+    devicesOffline: "Devices offline",
+    dataUnavailable: "Data unavailable",
+    allGood: "All good",
+    batteryMonitoring: "Battery monitoring",
+    monitoredDevicesOverview: "Overview of all monitored devices",
+    devices: "Devices",
+    ok: "OK",
+    warnings: "Warnings",
+    critical: "Critical",
+    unknownArea: "Unknown area",
+    selectInstance: "Select an AreaGuard instance.",
+    sensorsDetectedAutomatically: "The associated sensors are detected automatically.",
+    noInstances: "No active AreaGuard instances were found.",
+    area: "Area",
+  },
+};
+
+function translate(hass, key) {
+  const language = (hass?.locale?.language || hass?.config?.language || "en")
+    .toLowerCase()
+    .split(/[-_]/)[0];
+
+  const translations = CARD_TRANSLATIONS[language] || CARD_TRANSLATIONS.en;
+
+  return translations[key] || CARD_TRANSLATIONS.en[key] || key;
+}
 
 class AreaGuardCard extends HTMLElement {
   constructor() {
@@ -42,7 +91,7 @@ class AreaGuardCard extends HTMLElement {
       return this._config.area_guard_entry_id;
     }
 
-    // Bestehende Kartenkonfigurationen übernehmen.
+    // Support existing card configurations.
     const oldEntity = this._hass?.states?.[
       this._config.battery_count
     ];
@@ -103,7 +152,7 @@ class AreaGuardCard extends HTMLElement {
   _getStatus(warnings, critical, offlineBatteries, offlineDevices) {
     if (critical !== null && critical > 0) {
       return {
-        label: "Kritische Batterien",
+        label: translate(this._hass, "criticalBatteries"),
         color: "var(--error-color)",
         icon: "mdi:battery-alert-variant-outline",
       };
@@ -111,7 +160,7 @@ class AreaGuardCard extends HTMLElement {
 
     if (warnings !== null && warnings > 0) {
       return {
-        label: "Warnungen vorhanden",
+        label: translate(this._hass, "warningsPresent"),
         color: "var(--warning-color)",
         icon: "mdi:battery-alert",
       };
@@ -122,7 +171,7 @@ class AreaGuardCard extends HTMLElement {
       (offlineDevices !== null && offlineDevices > 0)
     ) {
       return {
-        label: "Geräte offline",
+        label: translate(this._hass, "devicesOffline"),
         color: "var(--warning-color)",
         icon: "mdi:access-point-off",
       };
@@ -130,14 +179,14 @@ class AreaGuardCard extends HTMLElement {
 
     if (warnings === null || critical === null) {
       return {
-        label: "Daten nicht verfügbar",
+        label: translate(this._hass, "dataUnavailable"),
         color: "var(--secondary-text-color)",
         icon: "mdi:help-circle-outline",
       };
     }
 
     return {
-      label: "Alles in Ordnung",
+      label: translate(this._hass, "allGood"),
       color: "var(--success-color)",
       icon: "mdi:check-circle",
     };
@@ -359,9 +408,9 @@ class AreaGuardCard extends HTMLElement {
           </div>
 
           <div>
-            <div class="intro-title">Batterieüberwachung</div>
+            <div class="intro-title">${translate(this._hass, "batteryMonitoring")}</div>
             <div class="subtitle">
-              Alle überwachten Geräte im Überblick
+              ${translate(this._hass, "monitoredDevicesOverview")}
             </div>
           </div>
         </div>
@@ -370,7 +419,7 @@ class AreaGuardCard extends HTMLElement {
           <div class="tile">
             <div class="tile-icon">
               <ha-icon icon="mdi:devices"></ha-icon>
-              <span>Geräte</span>
+              <span>${translate(this._hass, "devices")}</span>
             </div>
             <div class="tile-value">
               ${this._formatValue(count)}
@@ -380,7 +429,7 @@ class AreaGuardCard extends HTMLElement {
           <div class="tile">
             <div class="tile-icon">
               <ha-icon icon="mdi:battery-check"></ha-icon>
-              <span>OK</span>
+              <span>${translate(this._hass, "ok")}</span>
             </div>
             <div class="tile-value value-ok">
               ${this._formatValue(ok)}
@@ -390,7 +439,7 @@ class AreaGuardCard extends HTMLElement {
           <div class="tile">
             <div class="tile-icon">
               <ha-icon icon="mdi:battery-alert"></ha-icon>
-              <span>Warnungen</span>
+              <span>${translate(this._hass, "warnings")}</span>
             </div>
             <div class="tile-value value-warning">
               ${this._formatValue(warnings)}
@@ -400,7 +449,7 @@ class AreaGuardCard extends HTMLElement {
           <div class="tile">
             <div class="tile-icon">
               <ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>
-              <span>Kritisch</span>
+              <span>${translate(this._hass, "critical")}</span>
             </div>
             <div class="tile-value value-critical">
               ${this._formatValue(critical)}
@@ -451,7 +500,7 @@ class AreaGuardCardEditor extends HTMLElement {
           label:
             attributes.area_guard_area_name ||
             attributes.area_guard_instance_name ||
-            "Unbekannter Bereich",
+            translate(this._hass, "unknownArea"),
           instanceName:
             attributes.area_guard_instance_name || "AreaGuard",
         });
@@ -463,7 +512,7 @@ class AreaGuardCardEditor extends HTMLElement {
         label: `${instance.label} – ${instance.instanceName}`,
         value: entryId,
       }))
-      .sort((a, b) => a.label.localeCompare(b.label, "de"));
+      .sort((a, b) => a.label.localeCompare(b.label, this._hass?.locale?.language || "en"));
   }
 
   _render() {
@@ -490,14 +539,14 @@ class AreaGuardCardEditor extends HTMLElement {
       </style>
 
       <div class="description">
-        Wähle eine AreaGuard-Instanz aus.
-        Die zugehörigen Sensoren werden automatisch erkannt.
+        ${translate(this._hass, "selectInstance")}
+        ${translate(this._hass, "sensorsDetectedAutomatically")}
       </div>
 
       ${
         options.length === 0
           ? `<div class="empty">
-               Es wurden keine aktiven AreaGuard-Instanzen gefunden.
+               ${translate(this._hass, "noInstances")}
              </div>`
           : `<ha-form></ha-form>`
       }
@@ -514,7 +563,7 @@ class AreaGuardCardEditor extends HTMLElement {
     form.schema = [
       {
         name: "area_guard_entry_id",
-        label: "Bereich",
+        label: translate(this._hass, "area"),
         required: true,
         selector: {
           select: {
@@ -564,7 +613,7 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "area-guard-card",
   name: "AreaGuard Compact Card",
-  description: "Kompakte Batterieübersicht für AreaGuard.",
+  description: "Compact battery overview for AreaGuard.",
   preview: true,
 });
 

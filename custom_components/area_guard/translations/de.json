@@ -1,5 +1,32 @@
 
 {
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bereich auswählen",
+        "description": "Wähle den Home-Assistant-Bereich aus, den AreaGuard überwachen soll.",
+        "data": {
+          "area_id": "Bereich"
+        }
+      },
+      "name": {
+        "title": "AreaGuard benennen",
+        "description": "Lege einen Namen für diese AreaGuard-Instanz fest.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "battery": {
+        "title": "Überwachung konfigurieren",
+        "description": "Lege die Batterieschwellen fest und entscheide, ob die Geräteverfügbarkeit überwacht werden soll.",
+        "data": {
+          "battery_warning": "Batteriewarnung ab",
+          "battery_critical": "Kritischer Batteriestand ab",
+          "monitor_availability": "Geräteverfügbarkeit überwachen"
+        }
+      }
+    }
+  },
   "options": {
     "step": {
       "init": {
@@ -48,6 +75,25 @@
     "error": {
       "no_notification_service": "Bitte wähle zuerst einen Benachrichtigungsdienst aus.",
       "notifications_disabled": "Bitte aktiviere zuerst die Benachrichtigungen."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery_count": {
+        "name": "Batteriegeräte"
+      },
+      "battery_warnings": {
+        "name": "Batteriewarnungen"
+      },
+      "battery_critical": {
+        "name": "Kritische Batterien"
+      },
+      "offline_batteries": {
+        "name": "Offline-Batteriesensoren"
+      },
+      "offline_devices": {
+        "name": "Offline-Geräte"
+      }
     }
   }
 }

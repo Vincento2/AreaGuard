@@ -1,94 +1,96 @@
 # AreaGuard
 
-**Eine Home-Assistant-Integration zur Überwachung von Batterien und Geräten nach Bereichen.**
+**A Home Assistant integration for monitoring batteries and device availability by area.**
 
-AreaGuard hilft dabei, den Überblick über den Zustand von Geräten in Home Assistant zu behalten. Statt einzelne Batteriesensoren manuell kontrollieren zu müssen, fasst AreaGuard relevante Informationen für einen ausgewählten Bereich zusammen.
+AreaGuard helps you keep track of the status of devices in Home Assistant. Instead of manually checking individual battery sensors, AreaGuard combines relevant information for a selected Home Assistant area in one place.
 
-## Funktionen
+## Features
 
-- **Automatische Erkennung:** Findet Batteriesensoren anhand ihrer Zuordnung zu einem Home-Assistant-Bereich.
-- **Batteriewarnungen:** Erkennt Geräte, deren Batteriestand den konfigurierbaren Warnwert erreicht oder unterschreitet.
-- **Kritische Batterien:** Erkennt besonders niedrige Batteriestände anhand eines eigenen Grenzwertes.
-- **Benachrichtigungen:** Verschickt automatisch Benachrichtigungen bei neuen normalen und kritischen Batteriewarnungen.
-- **Doppelte Nachrichten vermeiden:** Benachrichtigungen werden nur bei einem Statuswechsel versendet.
-- **Statusspeicherung:** Bereits aktive Warnungen bleiben auch nach einem Home-Assistant-Neustart erhalten, ohne erneut eine Nachricht auszulösen.
-- **Testbenachrichtigung:** Ermöglicht das Überprüfen des ausgewählten Benachrichtigungsdienstes.
-- **Offline-Erkennung:** Erkennt nicht erreichbare Batteriesensoren und vollständig offline befindliche Geräte.
-- **Flexible Konfiguration:** Bereich, Anzeigename und Grenzwerte lassen sich individuell einstellen.
-- **Optionale Überwachung:** Die Offline-Erkennung kann bei Bedarf deaktiviert werden.
-- **Compact Card:** Kompakte Übersicht der Batterieüberwachung direkt im Home-Assistant-Dashboard.
-- **Automatische Bereichsauswahl:** Auswahl einer vorhandenen AreaGuard-Instanz beim Erstellen der Karte.
-- **Automatische Sensorerkennung:** Ordnet die benötigten Sensoren anhand ihrer Metadaten automatisch zu.
-- **Automatische Card-Registrierung:** Die Compact Card wird direkt von der Integration bereitgestellt und im Home-Assistant-Frontend registriert. Eine manuelle Ressourcenregistrierung ist nicht erforderlich.
+- **Automatic Detection:** Automatically discovers battery sensors based on their assigned Home Assistant area.
+- **Battery Warnings:** Detects devices whose battery level reaches or falls below the configurable warning threshold.
+- **Critical Batteries:** Identifies critically low battery levels using a separate threshold.
+- **Notifications:** Automatically sends notifications when new warning or critical battery states are detected.
+- **Duplicate Prevention:** Notifications are only sent when a device changes its warning status.
+- **Persistent Status:** Active warnings are preserved across Home Assistant restarts without triggering duplicate notifications.
+- **Test Notifications:** Allows you to verify the selected notification service.
+- **Offline Detection:** Detects unavailable battery sensors and completely offline devices.
+- **Flexible Configuration:** Area, display name, and battery thresholds can be configured individually.
+- **Optional Monitoring:** Device availability monitoring can be disabled if not required.
+- **Compact Card:** Provides a compact overview of battery monitoring directly in the Home Assistant dashboard.
+- **Automatic Area Selection:** Select an existing AreaGuard instance when configuring the card.
+- **Automatic Sensor Discovery:** Automatically identifies the required sensors using their metadata.
+- **Automatic Card Registration:** The Compact Card is provided and registered by the integration itself. Manual resource registration is not required.
 
-## Konfiguration
+## Configuration
 
-Bei der Einrichtung werden folgende Einstellungen vorgenommen:
+During setup, the following options can be configured:
 
-- Überwachter Home-Assistant-Bereich
-- Individueller Name
-- Batterieschwelle für Warnungen (Standard: 25 %)
-- Kritische Batterieschwelle (Standard: 10 %)
-- Aktivierung der Offline-Überwachung
+- Monitored Home Assistant area
+- Custom instance name
+- Battery warning threshold (default: 25%)
+- Critical battery threshold (default: 10%)
+- Enable or disable device availability monitoring
 
-Die Benachrichtigungen können anschließend separat für jede AreaGuard-Instanz konfiguriert werden:
+Notification settings can be configured separately for each AreaGuard instance:
 
-- Aktivierung der Benachrichtigungen
-- Auswahl des Benachrichtigungsdienstes
-- Aktivierung normaler Batteriewarnungen
-- Aktivierung kritischer Batteriewarnungen
-- Testbenachrichtigung
+- Enable or disable notifications
+- Select the notification service
+- Enable regular battery warnings
+- Enable critical battery warnings
+- Send a test notification
 
-## Benachrichtigungslogik
+## Notification Logic
 
-AreaGuard unterscheidet zwischen drei Batteriezuständen:
+AreaGuard distinguishes between three battery states:
 
-- **Normal:** Batteriestand liegt über dem Warnwert.
-- **Warnung:** Batteriestand liegt zwischen Warnwert und kritischem Grenzwert, einschließlich des Warnwertes.
-- **Kritisch:** Batteriestand erreicht oder unterschreitet den kritischen Grenzwert.
+- **Normal:** Battery level is above the warning threshold.
+- **Warning:** Battery level is between the warning and critical thresholds, including the warning threshold.
+- **Critical:** Battery level reaches or falls below the critical threshold.
 
-Bei den Standardwerten von 25 % und 10 % gilt:
+With the default thresholds of 25% and 10%:
 
-- Über 25 %: Normal
-- Über 10 % bis einschließlich 25 %: Warnung
-- 10 % und darunter: Kritisch
+- Above 25%: Normal
+- Above 10% up to and including 25%: Warning
+- 10% or below: Critical
 
-Eine Benachrichtigung wird nur ausgelöst, wenn ein Gerät einen neuen Warnstatus erreicht. Weitere Änderungen innerhalb desselben Status erzeugen keine zusätzlichen Nachrichten.
+A notification is only triggered when a device enters a new warning state. Further changes within the same state do not generate additional notifications.
 
-Nach einer Erholung des Batteriestandes wird der Status zurückgesetzt. Bei einem erneuten Absinken kann wieder eine Benachrichtigung ausgelöst werden.
+When the battery level recovers, the warning state is reset. If the battery level drops again, a new notification can be triggered.
 
-## Entwicklungsstand
+## Development Status
 
-AreaGuard befindet sich aktuell in aktiver Entwicklung.
+AreaGuard is currently under active development.
 
-Bereits umgesetzt:
+### Implemented Features
 
-- Einrichtung über den Home-Assistant-Konfigurationsdialog
-- Automatische Erkennung von Batteriesensoren
-- Bereichsbezogene Überwachung
-- Konfigurierbare Batterieschwellen
-- Getrennte Erfassung von Warnungen und kritischen Batterien
-- Erkennung nicht erreichbarer Batteriesensoren und Geräte
-- Automatische Aktualisierung bei Zustands- und Bereichsänderungen
-- Optionsdialog zur nachträglichen Anpassung der Einstellungen
-- Bereichsbezogene Benachrichtigungseinstellungen
-- Automatische normale und kritische Batteriebenachrichtigungen
-- Vermeidung doppelter Benachrichtigungen
-- Speicherung aktiver Warnstatus über Neustarts hinweg
-- Testfunktion für Benachrichtigungsdienste
-- Erste Version der AreaGuard Compact Card
-- Automatische Bereichs- und Sensorerkennung für die Compact Card
-- Automatische Bereitstellung und Registrierung der Compact Card
-- Behebung einer veralteten Geräte-Registry-Abfrage zur Verbesserung der zukünftigen Home-Assistant-Kompatibilität
+- Setup through the Home Assistant configuration flow
+- Automatic battery sensor discovery
+- Area-based monitoring
+- Configurable battery thresholds
+- Separate tracking of warning and critical battery levels
+- Detection of unavailable battery sensors and devices
+- Automatic updates when entity states or area assignments change
+- Options flow for modifying settings after setup
+- Area-specific notification settings
+- Automatic warning and critical battery notifications
+- Duplicate notification prevention
+- Persistent warning states across Home Assistant restarts
+- Test notification functionality
+- First version of the AreaGuard Compact Card
+- Automatic area and sensor discovery for the Compact Card
+- Automatic delivery and registration of the Compact Card
+- Replacement of a deprecated device registry lookup to improve future Home Assistant compatibility
 
 ## Installation
 
-Eine reguläre Installation und Veröffentlichung über HACS ist derzeit noch nicht verfügbar.
+A standard installation through HACS is not yet available.
 
-Während der Entwicklung kann AreaGuard manuell als Custom Integration installiert werden.
+During development, AreaGuard can be installed manually as a Home Assistant custom integration.
 
-Die Compact Card wird dabei automatisch durch die Integration bereitgestellt. Eine separate Installation der JavaScript-Datei oder manuelle Registrierung als Dashboard-Ressource ist nicht notwendig.
+The Compact Card is automatically provided by the integration. No separate installation of the JavaScript file or manual dashboard resource registration is required.
 
-## Geplante Weiterentwicklung
+## Planned Development
 
-AreaGuard wird schrittweise weiterentwickelt. Weitere Funktionen und Verbesserungen sind geplant.
+AreaGuard is being developed incrementally. Additional features and improvements are planned.
+
+Feedback, bug reports, and feature requests are welcome through the [GitHub Issues](https://github.com/Vincento2/AreaGuard/issues) section.

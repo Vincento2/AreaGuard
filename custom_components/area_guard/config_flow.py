@@ -362,15 +362,24 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
 
             domain, service = notification_service.split(".", 1)
 
+            language = self.hass.config.language.split("-")[0]
+
+            test_messages = {
+                "de": "Die Testbenachrichtigung wurde erfolgreich gesendet.",
+                "en": "The test notification was sent successfully.",
+            }
+
+            message = test_messages.get(
+                language,
+                test_messages["en"],
+            )
+
             await self.hass.services.async_call(
                 domain,
                 service,
                 {
                     "title": "AreaGuard",
-                    "message": (
-                        "Die Testbenachrichtigung wurde "
-                        "erfolgreich gesendet."
-                    ),
+                    "message": message,
                 },
                 blocking=True,
             )
@@ -383,6 +392,6 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
             step_id="test_notification",
             data_schema=vol.Schema({}),
             description_placeholders={
-                "service": notification_service or "Kein Dienst ausgewählt"
+                "service": notification_service or "—"
             },
         )
