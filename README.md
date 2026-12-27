@@ -59,7 +59,11 @@ When the battery level recovers, the warning state is reset. If the battery leve
 
 ## Development Status
 
-AreaGuard is currently under active development.
+AreaGuard is currently available as a public beta.
+
+The integration has been tested in a production Home Assistant environment, including installation through HACS as a custom repository.
+
+Both Home Assistant (Hassfest) and HACS validation checks pass successfully.
 
 ### Implemented Features
 
@@ -76,21 +80,36 @@ AreaGuard is currently under active development.
 - Duplicate notification prevention
 - Persistent warning states across Home Assistant restarts
 - Test notification functionality
-- First version of the AreaGuard Compact Card
+- AreaGuard Compact Card
 - Automatic area and sensor discovery for the Compact Card
 - Automatic delivery and registration of the Compact Card
+- German and English interface translations
 - Replacement of a deprecated device registry lookup to improve future Home Assistant compatibility
 
 ## Installation
 
-A standard installation through HACS is not yet available.
+AreaGuard is currently available through HACS as a custom repository.
 
-During development, AreaGuard can be installed manually as a Home Assistant custom integration.
+### Install via HACS
 
-The Compact Card is automatically provided by the integration. No separate installation of the JavaScript file or manual dashboard resource registration is required.
+1. Open HACS in Home Assistant.
+2. Open the three-dot menu.
+3. Select **Custom repositories**.
+4. Add the following repository URL:
+
+   `https://github.com/Vincento2/AreaGuard`
+
+5. Select **Integration** as the category.
+6. Click **Add**.
+7. Search for AreaGuard and install it.
+8. Restart Home Assistant and add AreaGuard through the integration setup.
+
+**Note:** Official inclusion in the HACS default repository list is still pending.
+
+The AreaGuard Compact Card is automatically provided and registered by the integration. No separate installation of the JavaScript file or manual dashboard resource registration is required.
 
 ## Planned Development
 
-AreaGuard is being developed incrementally. Additional features and improvements are planned.
+AreaGuard is being developed incrementally. Further improvements, additional features and compatibility enhancements are planned.
 
-Feedback, bug reports, and feature requests are welcome through the [GitHub Issues](https://github.com/Vincento2/AreaGuard/issues) section.
+Feedback, bug reports and feature requests are welcome through the [GitHub Issues](https://github.com/Vincento2/AreaGuard/issues) section.
