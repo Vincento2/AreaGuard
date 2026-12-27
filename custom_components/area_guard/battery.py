@@ -1,3 +1,4 @@
+
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -28,7 +29,7 @@ async def get_area_sensor_entities(hass: HomeAssistant, entry):
         entity_area_id = entity.area_id
 
         if entity_area_id is None and entity.device_id:
-            device = device_registry.devices.get(entity.device_id)
+            device = device_registry.async_get(entity.device_id)
 
             if device is not None:
                 entity_area_id = device.area_id

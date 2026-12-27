@@ -19,6 +19,7 @@ AreaGuard hilft dabei, den Überblick über den Zustand von Geräten in Home Ass
 - **Compact Card:** Kompakte Übersicht der Batterieüberwachung direkt im Home-Assistant-Dashboard.
 - **Automatische Bereichsauswahl:** Auswahl einer vorhandenen AreaGuard-Instanz beim Erstellen der Karte.
 - **Automatische Sensorerkennung:** Ordnet die benötigten Sensoren anhand ihrer Metadaten automatisch zu.
+- **Automatische Card-Registrierung:** Die Compact Card wird direkt von der Integration bereitgestellt und im Home-Assistant-Frontend registriert. Eine manuelle Ressourcenregistrierung ist nicht erforderlich.
 
 ## Konfiguration
 
@@ -77,12 +78,16 @@ Bereits umgesetzt:
 - Testfunktion für Benachrichtigungsdienste
 - Erste Version der AreaGuard Compact Card
 - Automatische Bereichs- und Sensorerkennung für die Compact Card
+- Automatische Bereitstellung und Registrierung der Compact Card
+- Behebung einer veralteten Geräte-Registry-Abfrage zur Verbesserung der zukünftigen Home-Assistant-Kompatibilität
 
 ## Installation
 
 Eine reguläre Installation und Veröffentlichung über HACS ist derzeit noch nicht verfügbar.
 
 Während der Entwicklung kann AreaGuard manuell als Custom Integration installiert werden.
+
+Die Compact Card wird dabei automatisch durch die Integration bereitgestellt. Eine separate Installation der JavaScript-Datei oder manuelle Registrierung als Dashboard-Ressource ist nicht notwendig.
 
 ## Geplante Weiterentwicklung
 

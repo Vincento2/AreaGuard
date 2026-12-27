@@ -1,12 +1,15 @@
+
 {
     "domain": "area_guard",
     "name": "AreaGuard",
     "version": "0.1.0",
     "documentation": "https://github.com/Vincento2/AreaGuard",
-    "dependencies": [],
+    "dependencies": [
+        "frontend",
+        "http"
+    ],
     "codeowners": [],
     "requirements": [],
     "config_flow": true,
     "iot_class": "local_push"
-
 }

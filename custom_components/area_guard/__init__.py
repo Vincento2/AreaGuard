@@ -1,9 +1,38 @@
 
-from homeassistant.config_entries import ConfigEntry
+from pathlib import Path
+
+from homeassistant.components.frontend import (
+    add_extra_js_url,
+    remove_extra_js_url,
+)
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
 from .notifications import async_setup_notifications
+
+
+CARD_VERSION = "1.1.0"
+STATIC_URL = f"/{DOMAIN}"
+STATIC_DIR = Path(__file__).parent / "www"
+CARD_URL = f"{STATIC_URL}/area-guard-card.js?v={CARD_VERSION}"
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Set up AreaGuard."""
+
+    await hass.http.async_register_static_paths(
+        [
+            StaticPathConfig(
+                url_path=STATIC_URL,
+                path=str(STATIC_DIR),
+                cache_headers=False,
+            )
+        ]
+    )
+
+    return True
 
 
 async def async_setup_entry(
@@ -28,6 +57,8 @@ async def async_setup_entry(
         entry.add_update_listener(async_reload_entry)
     )
 
+    add_extra_js_url(hass, CARD_URL)
+
     return True
 
 
@@ -46,7 +77,22 @@ async def async_unload_entry(
 ) -> bool:
     """Unload AreaGuard."""
 
-    return await hass.config_entries.async_unload_platforms(
+    unload_ok = await hass.config_entries.async_unload_platforms(
         entry,
         ["sensor"],
     )
+
+    if unload_ok:
+        other_loaded_entries = [
+            other_entry
+            for other_entry in hass.config_entries.async_entries(DOMAIN)
+            if (
+                other_entry.entry_id != entry.entry_id
+                and other_entry.state is ConfigEntryState.LOADED
+            )
+        ]
+
+        if not other_loaded_entries:
+            remove_extra_js_url(hass, CARD_URL)
+
+    return unload_ok
