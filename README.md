@@ -16,6 +16,9 @@ AreaGuard hilft dabei, den Überblick über den Zustand von Geräten in Home Ass
 - **Offline-Erkennung:** Erkennt nicht erreichbare Batteriesensoren und vollständig offline befindliche Geräte.
 - **Flexible Konfiguration:** Bereich, Anzeigename und Grenzwerte lassen sich individuell einstellen.
 - **Optionale Überwachung:** Die Offline-Erkennung kann bei Bedarf deaktiviert werden.
+- **Compact Card:** Kompakte Übersicht der Batterieüberwachung direkt im Home-Assistant-Dashboard.
+- **Automatische Bereichsauswahl:** Auswahl einer vorhandenen AreaGuard-Instanz beim Erstellen der Karte.
+- **Automatische Sensorerkennung:** Ordnet die benötigten Sensoren anhand ihrer Metadaten automatisch zu.
 
 ## Konfiguration
 
@@ -72,6 +75,8 @@ Bereits umgesetzt:
 - Vermeidung doppelter Benachrichtigungen
 - Speicherung aktiver Warnstatus über Neustarts hinweg
 - Testfunktion für Benachrichtigungsdienste
+- Erste Version der AreaGuard Compact Card
+- Automatische Bereichs- und Sensorerkennung für die Compact Card
 
 ## Installation
 

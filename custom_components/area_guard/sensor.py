@@ -6,8 +6,12 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import area_registry as ar
 
-from .const import CONF_MONITOR_AVAILABILITY
+from .const import (
+    CONF_AREA_ID,
+    CONF_MONITOR_AVAILABILITY,
+)
 from .helpers import get_entry_settings
 
 from .battery import (
@@ -47,10 +51,30 @@ async def async_setup_entry(
 class AreaGuardBaseSensor(SensorEntity):
     """Base class for AreaGuard sensors."""
 
+    _sensor_type = "unknown"
+
     def __init__(self, entry):
         self._entry = entry
         self._area_sensor_entities = []
         self._unsub_state_listener = None
+
+    @property
+    def extra_state_attributes(self):
+        """Expose metadata for automatic card discovery."""
+
+        settings = get_entry_settings(self._entry)
+        area_id = settings.get(CONF_AREA_ID)
+
+        area_registry = ar.async_get(self.hass)
+        area = area_registry.areas.get(area_id) if area_id else None
+
+        return {
+            "area_guard_entry_id": self._entry.entry_id,
+            "area_guard_area_id": area_id,
+            "area_guard_area_name": area.name if area else None,
+            "area_guard_instance_name": self._entry.title,
+            "area_guard_sensor_type": self._sensor_type,
+        }
 
     async def async_added_to_hass(self):
         """Start monitoring the selected area."""
@@ -112,6 +136,7 @@ class AreaGuardBatteryCountSensor(AreaGuardBaseSensor):
     _attr_has_entity_name = True
     _attr_name = "Batteriegeräte"
     _attr_icon = "mdi:battery"
+    _sensor_type = "battery_count"
 
     def __init__(self, entry):
         super().__init__(entry)
@@ -132,6 +157,7 @@ class AreaGuardBatteryWarningSensor(AreaGuardBaseSensor):
     _attr_has_entity_name = True
     _attr_name = "Batteriewarnungen"
     _attr_icon = "mdi:battery-alert"
+    _sensor_type = "battery_warnings"
 
     def __init__(self, entry):
         super().__init__(entry)
@@ -152,6 +178,7 @@ class AreaGuardBatteryCriticalSensor(AreaGuardBaseSensor):
     _attr_has_entity_name = True
     _attr_name = "Kritische Batterien"
     _attr_icon = "mdi:battery-alert-variant-outline"
+    _sensor_type = "battery_critical"
 
     def __init__(self, entry):
         super().__init__(entry)
@@ -172,6 +199,7 @@ class AreaGuardOfflineBatterySensor(AreaGuardBaseSensor):
     _attr_has_entity_name = True
     _attr_name = "Offline-Batteriesensoren"
     _attr_icon = "mdi:battery-off"
+    _sensor_type = "offline_batteries"
 
     def __init__(self, entry):
         super().__init__(entry)
@@ -192,6 +220,7 @@ class AreaGuardOfflineDeviceSensor(AreaGuardBaseSensor):
     _attr_has_entity_name = True
     _attr_name = "Offline-Geräte"
     _attr_icon = "mdi:access-point-off"
+    _sensor_type = "offline_devices"
 
     def __init__(self, entry):
         super().__init__(entry)
