@@ -1,6 +1,8 @@
 
 from pathlib import Path
 
+import homeassistant.helpers.config_validation as cv
+
 from homeassistant.components.frontend import (
     add_extra_js_url,
     remove_extra_js_url,
@@ -12,6 +14,8 @@ from homeassistant.core import HomeAssistant
 from .const import DOMAIN
 from .notifications import async_setup_notifications
 
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CARD_VERSION = "1.2.0"
 STATIC_URL = f"/{DOMAIN}"
