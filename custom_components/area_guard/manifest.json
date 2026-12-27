@@ -2,6 +2,9 @@
 {
     "domain": "area_guard",
     "name": "AreaGuard",
+    "categories": [
+        "helpers"
+    ],
     "codeowners": [
         "@Vincento2"
     ],
