@@ -1,5 +1,5 @@
 
-const CARD_VERSION = "1.2.0";
+const CARD_VERSION = "1.3.0";
 
 const CARD_TRANSLATIONS = {
   de: {
@@ -19,6 +19,18 @@ const CARD_TRANSLATIONS = {
     sensorsDetectedAutomatically: "Die zugehörigen Sensoren werden automatisch erkannt.",
     noInstances: "Es wurden keine aktiven AreaGuard-Instanzen gefunden.",
     area: "Bereich",
+    detailsTitle: "Geräteübersicht",
+    detailsDescription: "Zusammenfassung und überwachte Geräte dieses Bereichs.",
+    devicesHeading: "Überwachte Geräte",
+    noBatteryDevices: "Keine Batteriegeräte gefunden.",
+    unknownDevice: "Unbekanntes Gerät",
+    statusOk: "In Ordnung",
+    statusWarning: "Warnung",
+    statusCritical: "Kritisch",
+    statusUnavailable: "Nicht verfügbar",
+    statusUnknown: "Unbekannt",
+    batteryLevel: "Batteriestand",
+    close: "Schließen",
   },
   en: {
     criticalBatteries: "Critical batteries",
@@ -37,6 +49,18 @@ const CARD_TRANSLATIONS = {
     sensorsDetectedAutomatically: "The associated sensors are detected automatically.",
     noInstances: "No active AreaGuard instances were found.",
     area: "Area",
+    detailsTitle: "Device overview",
+    detailsDescription: "Summary and monitored devices in this area.",
+    devicesHeading: "Monitored devices",
+    noBatteryDevices: "No battery devices found.",
+    unknownDevice: "Unknown device",
+    statusOk: "OK",
+    statusWarning: "Warning",
+    statusCritical: "Critical",
+    statusUnavailable: "Unavailable",
+    statusUnknown: "Unknown",
+    batteryLevel: "Battery level",
+    close: "Close",
   },
 };
 
@@ -53,9 +77,60 @@ function translate(hass, key) {
 class AreaGuardCard extends HTMLElement {
   constructor() {
     super();
+
     this.attachShadow({ mode: "open" });
+
     this._config = {};
     this._hass = null;
+    this._dialogOpen = false;
+
+    this.shadowRoot.addEventListener("click", (event) => {
+      const path = event.composedPath();
+
+      const closeButton = path.find(
+        (element) =>
+          element instanceof HTMLElement &&
+          element.classList?.contains("dialog-close")
+      );
+
+      if (closeButton) {
+        this._closeDialog();
+        return;
+      }
+
+      const dialog = this.shadowRoot.querySelector(".details-dialog");
+
+      if (event.target === dialog) {
+        this._closeDialog();
+        return;
+      }
+
+      const card = path.find(
+        (element) =>
+          element instanceof HTMLElement &&
+          element.classList?.contains("ag-card")
+      );
+
+      if (card) {
+        this._openDialog();
+      }
+    });
+
+    this.shadowRoot.addEventListener("keydown", (event) => {
+      const card = event.composedPath().find(
+        (element) =>
+          element instanceof HTMLElement &&
+          element.classList?.contains("ag-card")
+      );
+
+      if (
+        card &&
+        (event.key === "Enter" || event.key === " ")
+      ) {
+        event.preventDefault();
+        this._openDialog();
+      }
+    });
   }
 
   static getConfigElement() {
@@ -91,7 +166,6 @@ class AreaGuardCard extends HTMLElement {
       return this._config.area_guard_entry_id;
     }
 
-    // Support existing card configurations.
     const oldEntity = this._hass?.states?.[
       this._config.battery_count
     ];
@@ -149,6 +223,92 @@ class AreaGuardCard extends HTMLElement {
     return value === null ? "—" : value;
   }
 
+  _escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    })[character]);
+  }
+
+  _getBatteryDeviceStatus(status) {
+    const statusMap = {
+      ok: {
+        label: translate(this._hass, "statusOk"),
+        className: "device-status-ok",
+      },
+      warning: {
+        label: translate(this._hass, "statusWarning"),
+        className: "device-status-warning",
+      },
+      critical: {
+        label: translate(this._hass, "statusCritical"),
+        className: "device-status-critical",
+      },
+      unavailable: {
+        label: translate(this._hass, "statusUnavailable"),
+        className: "device-status-unavailable",
+      },
+      unknown: {
+        label: translate(this._hass, "statusUnknown"),
+        className: "device-status-unknown",
+      },
+    };
+
+    return statusMap[status] || statusMap.unknown;
+  }
+
+  _renderBatteryDevices(devices) {
+    if (!devices.length) {
+      return `
+        <div class="devices-empty">
+          ${translate(this._hass, "noBatteryDevices")}
+        </div>
+      `;
+    }
+
+    return devices.map((device) => {
+      const name = this._escapeHtml(
+        device.name ||
+        device.entity_name ||
+        device.entity_id ||
+        translate(this._hass, "unknownDevice")
+      );
+
+      const entityId = this._escapeHtml(device.entity_id || "");
+      const status = this._getBatteryDeviceStatus(device.status);
+
+      const hasBatteryLevel =
+        device.battery_level !== null &&
+        device.battery_level !== undefined &&
+        device.battery_level !== "" &&
+        device.status !== "unavailable" &&
+        device.status !== "unknown";
+
+      const batteryLevel = hasBatteryLevel
+        ? `${this._escapeHtml(device.battery_level)}${this._escapeHtml(device.unit || "%")}`
+        : "—";
+
+      return `
+        <div class="device-row">
+          <div class="device-info">
+            <div class="device-name">${name}</div>
+            <div class="device-entity">${entityId}</div>
+          </div>
+
+          <div class="device-right">
+            <div class="device-level">${batteryLevel}</div>
+            <div class="device-status ${status.className}">
+              ${status.label}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
   _getStatus(warnings, critical, offlineBatteries, offlineDevices) {
     if (critical !== null && critical > 0) {
       return {
@@ -192,64 +352,148 @@ class AreaGuardCard extends HTMLElement {
     };
   }
 
-  _render() {
-    if (!this.shadowRoot || !this._config || !this._hass) {
+  _renderDialogSummary(instanceName, status, count, ok, warnings, critical) {
+    return `
+      <div class="summary-card">
+        <div class="header">
+          <div class="title">${this._escapeHtml(instanceName)}</div>
+
+          <div class="status" style="color: ${status.color}">
+            <ha-icon icon="${status.icon}"></ha-icon>
+            <span>${status.label}</span>
+          </div>
+        </div>
+
+        <div class="intro">
+          <div class="intro-icon">
+            <ha-icon icon="mdi:shield-check"></ha-icon>
+          </div>
+
+          <div>
+            <div class="intro-title">
+              ${translate(this._hass, "batteryMonitoring")}
+            </div>
+            <div class="subtitle">
+              ${translate(this._hass, "monitoredDevicesOverview")}
+            </div>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="tile">
+            <div class="tile-icon">
+              <ha-icon icon="mdi:devices"></ha-icon>
+              <span>${translate(this._hass, "devices")}</span>
+            </div>
+            <div class="tile-value">
+              ${this._formatValue(count)}
+            </div>
+          </div>
+
+          <div class="tile">
+            <div class="tile-icon">
+              <ha-icon icon="mdi:battery-check"></ha-icon>
+              <span>${translate(this._hass, "ok")}</span>
+            </div>
+            <div class="tile-value value-ok">
+              ${this._formatValue(ok)}
+            </div>
+          </div>
+
+          <div class="tile">
+            <div class="tile-icon">
+              <ha-icon icon="mdi:battery-alert"></ha-icon>
+              <span>${translate(this._hass, "warnings")}</span>
+            </div>
+            <div class="tile-value value-warning">
+              ${this._formatValue(warnings)}
+            </div>
+          </div>
+
+          <div class="tile">
+            <div class="tile-icon">
+              <ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>
+              <span>${translate(this._hass, "critical")}</span>
+            </div>
+            <div class="tile-value value-critical">
+              ${this._formatValue(critical)}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  _renderDialogContent(
+    instanceName,
+    status,
+    count,
+    ok,
+    warnings,
+    critical,
+    batteryDevices
+  ) {
+    return `
+      ${this._renderDialogSummary(
+        instanceName,
+        status,
+        count,
+        ok,
+        warnings,
+        critical
+      )}
+
+      <div class="devices-section">
+        <div class="devices-heading">
+          ${translate(this._hass, "devicesHeading")}
+        </div>
+
+        ${this._renderBatteryDevices(batteryDevices)}
+      </div>
+    `;
+  }
+
+  _openDialog() {
+    const dialog = this.shadowRoot.querySelector(".details-dialog");
+
+    if (!dialog || dialog.open) {
       return;
     }
 
-    const sensors = this._getAreaGuardSensors();
+    this._dialogOpen = true;
+    dialog.showModal();
+  }
 
-    const count = this._getSensorValue(sensors.battery_count);
-    const warnings = this._getSensorValue(sensors.battery_warnings);
-    const critical = this._getSensorValue(sensors.battery_critical);
+  _closeDialog() {
+    const dialog = this.shadowRoot.querySelector(".details-dialog");
 
-    const hasOfflineBatteries = Boolean(sensors.offline_batteries);
-    const hasOfflineDevices = Boolean(sensors.offline_devices);
+    this._dialogOpen = false;
 
-    const offlineBatteries = hasOfflineBatteries
-      ? this._getSensorValue(sensors.offline_batteries)
-      : 0;
-
-    const offlineDevices = hasOfflineDevices
-      ? this._getSensorValue(sensors.offline_devices)
-      : 0;
-
-    let ok = null;
-
-    if (
-      count !== null &&
-      warnings !== null &&
-      critical !== null &&
-      offlineBatteries !== null
-    ) {
-      ok = Math.max(
-        0,
-        count - warnings - critical - offlineBatteries
-      );
+    if (dialog?.open) {
+      dialog.close();
     }
+  }
 
-    const status = this._getStatus(
-      warnings,
-      critical,
-      offlineBatteries,
-      offlineDevices
-    );
-
-    const instanceEntity = Object.values(this._hass.states).find(
-      (entity) =>
-        entity.attributes?.area_guard_entry_id ===
-        this._getEntryId()
-    );
-
-    const instanceName =
-      instanceEntity?.attributes?.area_guard_instance_name ||
-      "AreaGuard";
+  _ensureStructure() {
+    if (this.shadowRoot.querySelector(".card-root")) {
+      return;
+    }
 
     this.shadowRoot.innerHTML = `
       <style>
         :host {
           display: block;
           color: var(--primary-text-color);
+        }
+
+        .ag-card {
+          cursor: pointer;
+          outline: none;
+        }
+
+        .ag-card:focus-visible {
+          outline: 2px solid var(--primary-color);
+          outline-offset: 3px;
         }
 
         ha-card {
@@ -278,7 +522,6 @@ class AreaGuardCard extends HTMLElement {
           padding: 6px 10px;
           border-radius: 20px;
           background: var(--secondary-background-color);
-          color: ${status.color};
           font-size: 12px;
           font-weight: 600;
           white-space: nowrap;
@@ -335,12 +578,6 @@ class AreaGuardCard extends HTMLElement {
           min-width: 0;
         }
 
-        .tile-label {
-          color: var(--secondary-text-color);
-          font-size: 13px;
-          margin-bottom: 8px;
-        }
-
         .tile-value {
           font-size: 27px;
           line-height: 1.1;
@@ -376,6 +613,173 @@ class AreaGuardCard extends HTMLElement {
           color: var(--error-color);
         }
 
+        .details-dialog {
+          width: min(560px, calc(100vw - 32px));
+          max-width: 560px;
+          max-height: min(80vh, 760px);
+          padding: 0;
+          border: 1px solid var(--divider-color);
+          border-radius: 18px;
+          background: var(--card-background-color, var(--ha-card-background, var(--primary-background-color)));
+          color: var(--primary-text-color);
+          box-shadow: var(--ha-dialog-box-shadow, 0 12px 40px rgba(0, 0, 0, 0.3));
+          overflow: hidden;
+        }
+
+        .details-dialog::backdrop {
+          background: rgba(0, 0, 0, 0.55);
+          backdrop-filter: blur(2px);
+        }
+
+        .dialog-inner {
+          display: flex;
+          flex-direction: column;
+          max-height: min(80vh, 760px);
+        }
+
+        .dialog-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 16px;
+          padding: 22px 22px 16px;
+          border-bottom: 1px solid var(--divider-color);
+        }
+
+        .dialog-title {
+          font-size: 20px;
+          font-weight: 600;
+        }
+
+        .dialog-subtitle {
+          margin-top: 5px;
+          color: var(--secondary-text-color);
+          font-size: 13px;
+        }
+
+        .dialog-close {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          flex-shrink: 0;
+          border: 0;
+          border-radius: 50%;
+          background: var(--secondary-background-color);
+          color: var(--primary-text-color);
+          cursor: pointer;
+        }
+
+        .dialog-close ha-icon {
+          --mdc-icon-size: 20px;
+        }
+
+        .dialog-body {
+          padding: 18px 22px 20px;
+          overflow-y: auto;
+        }
+
+        .summary-card {
+          padding-bottom: 20px;
+          border-bottom: 1px solid var(--divider-color);
+        }
+
+        .summary-card .header {
+          margin-bottom: 20px;
+        }
+
+        .summary-card .title {
+          font-size: 18px;
+        }
+
+        .devices-section {
+          padding-top: 20px;
+        }
+
+        .devices-heading {
+          margin-bottom: 4px;
+          font-size: 16px;
+          font-weight: 600;
+        }
+
+        .device-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 15px 0;
+          border-bottom: 1px solid var(--divider-color);
+        }
+
+        .device-row:last-child {
+          border-bottom: 0;
+        }
+
+        .device-info {
+          min-width: 0;
+          flex: 1;
+        }
+
+        .device-name {
+          font-size: 14px;
+          font-weight: 500;
+          overflow-wrap: anywhere;
+        }
+
+        .device-entity {
+          margin-top: 4px;
+          color: var(--secondary-text-color);
+          font-size: 11px;
+          overflow-wrap: anywhere;
+        }
+
+        .device-right {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 5px;
+          flex-shrink: 0;
+        }
+
+        .device-level {
+          font-size: 16px;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .device-status {
+          padding: 4px 8px;
+          border-radius: 10px;
+          background: var(--secondary-background-color);
+          font-size: 11px;
+          font-weight: 600;
+          white-space: nowrap;
+        }
+
+        .device-status-ok {
+          color: var(--success-color);
+        }
+
+        .device-status-warning {
+          color: var(--warning-color);
+        }
+
+        .device-status-critical {
+          color: var(--error-color);
+        }
+
+        .device-status-unavailable,
+        .device-status-unknown {
+          color: var(--secondary-text-color);
+        }
+
+        .devices-empty {
+          padding: 22px 0;
+          color: var(--secondary-text-color);
+          font-size: 13px;
+        }
+
         @media (max-width: 350px) {
           ha-card {
             padding: 14px;
@@ -389,14 +793,126 @@ class AreaGuardCard extends HTMLElement {
           .tile {
             padding: 11px;
           }
+
+          .dialog-header {
+            padding: 16px;
+          }
+
+          .dialog-body {
+            padding: 14px 16px 16px;
+          }
         }
       </style>
 
-      <ha-card>
-        <div class="header">
-          <div class="title">${instanceName}</div>
+      <div class="card-root"></div>
 
-          <div class="status">
+      <dialog class="details-dialog">
+        <div class="dialog-inner">
+          <div class="dialog-header">
+            <div>
+              <div class="dialog-title"></div>
+              <div class="dialog-subtitle"></div>
+            </div>
+
+            <button
+              class="dialog-close"
+              type="button"
+              aria-label="${translate(this._hass, "close")}"
+              title="${translate(this._hass, "close")}"
+            >
+              <ha-icon icon="mdi:close"></ha-icon>
+            </button>
+          </div>
+
+          <div class="dialog-body"></div>
+        </div>
+      </dialog>
+    `;
+
+    const dialog = this.shadowRoot.querySelector(".details-dialog");
+
+    dialog.addEventListener("close", () => {
+      this._dialogOpen = false;
+    });
+  }
+
+  _render() {
+    if (!this.shadowRoot || !this._config || !this._hass) {
+      return;
+    }
+
+    this._ensureStructure();
+
+    const sensors = this._getAreaGuardSensors();
+
+    const count = this._getSensorValue(sensors.battery_count);
+    const warnings = this._getSensorValue(sensors.battery_warnings);
+    const critical = this._getSensorValue(sensors.battery_critical);
+
+    const batteryCountEntity = sensors.battery_count
+      ? this._hass.states[sensors.battery_count]
+      : null;
+
+    const batteryDevices = Array.isArray(
+      batteryCountEntity?.attributes?.area_guard_batteries
+    )
+      ? batteryCountEntity.attributes.area_guard_batteries
+      : [];
+
+    const hasOfflineBatteries = Boolean(sensors.offline_batteries);
+    const hasOfflineDevices = Boolean(sensors.offline_devices);
+
+    const offlineBatteries = hasOfflineBatteries
+      ? this._getSensorValue(sensors.offline_batteries)
+      : 0;
+
+    const offlineDevices = hasOfflineDevices
+      ? this._getSensorValue(sensors.offline_devices)
+      : 0;
+
+    let ok = null;
+
+    if (
+      count !== null &&
+      warnings !== null &&
+      critical !== null &&
+      offlineBatteries !== null
+    ) {
+      ok = Math.max(
+        0,
+        count - warnings - critical - offlineBatteries
+      );
+    }
+
+    const status = this._getStatus(
+      warnings,
+      critical,
+      offlineBatteries,
+      offlineDevices
+    );
+
+    const instanceEntity = Object.values(this._hass.states).find(
+      (entity) =>
+        entity.attributes?.area_guard_entry_id === this._getEntryId()
+    );
+
+    const instanceName =
+      instanceEntity?.attributes?.area_guard_instance_name || "AreaGuard";
+
+    const cardRoot = this.shadowRoot.querySelector(".card-root");
+
+    // Die Compact Card außerhalb des Dialogs bleibt unverändert.
+    cardRoot.innerHTML = `
+      <ha-card
+        class="ag-card"
+        tabindex="0"
+        role="button"
+        aria-label="${this._escapeHtml(instanceName)} – ${this._escapeHtml(translate(this._hass, "detailsTitle"))}"
+      >
+        <div class="header">
+          <div class="title">${this._escapeHtml(instanceName)}</div>
+
+          <div class="status" style="color: ${status.color}">
             <ha-icon icon="${status.icon}"></ha-icon>
             <span>${status.label}</span>
           </div>
@@ -408,7 +924,9 @@ class AreaGuardCard extends HTMLElement {
           </div>
 
           <div>
-            <div class="intro-title">${translate(this._hass, "batteryMonitoring")}</div>
+            <div class="intro-title">
+              ${translate(this._hass, "batteryMonitoring")}
+            </div>
             <div class="subtitle">
               ${translate(this._hass, "monitoredDevicesOverview")}
             </div>
@@ -458,14 +976,38 @@ class AreaGuardCard extends HTMLElement {
         </div>
       </ha-card>
     `;
+
+    const dialog = this.shadowRoot.querySelector(".details-dialog");
+
+    dialog.querySelector(".dialog-title").textContent =
+      `${instanceName} – ${translate(this._hass, "detailsTitle")}`;
+
+    dialog.querySelector(".dialog-subtitle").textContent =
+      translate(this._hass, "detailsDescription");
+
+    dialog.querySelector(".dialog-body").innerHTML =
+      this._renderDialogContent(
+        instanceName,
+        status,
+        count,
+        ok,
+        warnings,
+        critical,
+        batteryDevices
+      );
+
+    if (this._dialogOpen && !dialog.open) {
+      dialog.showModal();
+    }
   }
 }
-
 
 class AreaGuardCardEditor extends HTMLElement {
   constructor() {
     super();
+
     this.attachShadow({ mode: "open" });
+
     this._config = {};
     this._hass = null;
   }
@@ -512,7 +1054,12 @@ class AreaGuardCardEditor extends HTMLElement {
         label: `${instance.label} – ${instance.instanceName}`,
         value: entryId,
       }))
-      .sort((a, b) => a.label.localeCompare(b.label, this._hass?.locale?.language || "en"));
+      .sort((a, b) =>
+        a.label.localeCompare(
+          b.label,
+          this._hass?.locale?.language || "en"
+        )
+      );
   }
 
   _render() {
@@ -595,7 +1142,6 @@ class AreaGuardCardEditor extends HTMLElement {
     });
   }
 }
-
 
 if (!customElements.get("area-guard-card")) {
   customElements.define("area-guard-card", AreaGuardCard);

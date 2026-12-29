@@ -11,6 +11,10 @@ from homeassistant.helpers import area_registry as ar
 from .const import (
     CONF_AREA_ID,
     CONF_MONITOR_AVAILABILITY,
+    CONF_BATTERY_WARNING,
+    CONF_BATTERY_CRITICAL,
+    DEFAULT_BATTERY_WARNING,
+    DEFAULT_BATTERY_CRITICAL,
 )
 from .helpers import get_entry_settings
 
@@ -57,10 +61,11 @@ class AreaGuardBaseSensor(SensorEntity):
         self._entry = entry
         self._area_sensor_entities = []
         self._unsub_state_listener = None
+        self._battery_details = []
 
     @property
     def extra_state_attributes(self):
-        """Expose metadata for automatic card discovery."""
+        """Expose metadata and battery details for card discovery."""
 
         settings = get_entry_settings(self._entry)
         area_id = settings.get(CONF_AREA_ID)
@@ -68,13 +73,18 @@ class AreaGuardBaseSensor(SensorEntity):
         area_registry = ar.async_get(self.hass)
         area = area_registry.areas.get(area_id) if area_id else None
 
-        return {
+        attributes = {
             "area_guard_entry_id": self._entry.entry_id,
             "area_guard_area_id": area_id,
             "area_guard_area_name": area.name if area else None,
             "area_guard_instance_name": self._entry.title,
             "area_guard_sensor_type": self._sensor_type,
         }
+
+        if self._sensor_type == "battery_count":
+            attributes["area_guard_batteries"] = self._battery_details
+
+        return attributes
 
     async def async_added_to_hass(self):
         """Start monitoring the selected area."""
@@ -144,11 +154,107 @@ class AreaGuardBatteryCountSensor(AreaGuardBaseSensor):
         self._attr_unique_id = f"{entry.entry_id}_battery_count"
 
     async def async_update(self):
+        """Update battery count and detailed battery information."""
+
         battery_entities = await get_battery_entities(
             self.hass,
             self._entry,
         )
+
         self._attr_native_value = len(battery_entities)
+
+        settings = get_entry_settings(self._entry)
+
+        warning_threshold = settings.get(
+            CONF_BATTERY_WARNING,
+            DEFAULT_BATTERY_WARNING,
+        )
+
+        critical_threshold = settings.get(
+            CONF_BATTERY_CRITICAL,
+            DEFAULT_BATTERY_CRITICAL,
+        )
+
+        entity_registry = er.async_get(self.hass)
+        device_registry = dr.async_get(self.hass)
+
+        battery_details = []
+
+        for entity_id in battery_entities:
+            state = self.hass.states.get(entity_id)
+
+            if state is None:
+                continue
+
+            entity_entry = entity_registry.async_get(entity_id)
+
+            device = None
+
+            if entity_entry and entity_entry.device_id:
+                device = device_registry.async_get(
+                    entity_entry.device_id
+                )
+
+            device_name = None
+
+            if device:
+                device_name = device.name_by_user or device.name
+
+            entity_name = (
+                state.attributes.get("friendly_name")
+                or (entity_entry.name if entity_entry else None)
+                or (entity_entry.original_name if entity_entry else None)
+                or entity_id
+            )
+
+            name = device_name or entity_name
+
+            try:
+                battery_level = float(state.state)
+            except (TypeError, ValueError):
+                battery_level = None
+
+            if state.state == "unavailable":
+                status = "unavailable"
+            elif state.state == "unknown":
+                status = "unknown"
+            elif battery_level is None:
+                status = "unknown"
+            elif battery_level <= critical_threshold:
+                status = "critical"
+            elif battery_level <= warning_threshold:
+                status = "warning"
+            else:
+                status = "ok"
+
+            if battery_level is not None:
+                battery_level = (
+                    int(battery_level)
+                    if battery_level.is_integer()
+                    else round(battery_level, 1)
+                )
+
+            battery_details.append({
+                "name": name,
+                "entity_name": entity_name,
+                "entity_id": entity_id,
+                "device_id": (
+                    entity_entry.device_id
+                    if entity_entry
+                    else None
+                ),
+                "battery_level": battery_level,
+                "unit": state.attributes.get(
+                    "unit_of_measurement",
+                    "%",
+                ),
+                "status": status,
+            })
+
+        self._battery_details = sorted(
+            battery_details,
+            key=lambda item: item["name"].lower(),
+        )
 
 
 class AreaGuardBatteryWarningSensor(AreaGuardBaseSensor):
