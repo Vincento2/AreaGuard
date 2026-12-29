@@ -4,9 +4,11 @@
 
 AreaGuard helps you keep track of the status of devices in Home Assistant. It automatically discovers battery sensors and combines relevant information in a clear overview. Monitor individual Home Assistant areas independently or use Central Monitoring to keep track of battery devices across your entire Home Assistant installation.
 
-![AreaGuard Compact Card](images/compactcard.png)
+<table>
+  <tr>
+    <td width="45%" valign="top">
 
-## Table of Contents
+### Table of Contents
 
 - [Features](#features)
 - [Configuration](#configuration)
@@ -14,6 +16,15 @@ AreaGuard helps you keep track of the status of devices in Home Assistant. It au
 - [Installation](#installation)
 - [Development Status](#development-status)
 - [Feedback and Support](#feedback-and-support)
+
+    </td>
+    <td width="55%" valign="top" align="center">
+
+![AreaGuard Compact Card](images/compactcard.png)
+
+    </td>
+  </tr>
+</table>
 
 ## Features
 
