@@ -1,5 +1,5 @@
 
-const CARD_VERSION = "1.3.0";
+const CARD_VERSION = "1.3.1";
 
 const CARD_TRANSLATIONS = {
   de: {
@@ -269,7 +269,42 @@ class AreaGuardCard extends HTMLElement {
       `;
     }
 
-    return devices.map((device) => {
+    const getSortableBatteryLevel = (device) => {
+      if (
+        device.battery_level === null ||
+        device.battery_level === undefined ||
+        device.battery_level === "" ||
+        device.status === "unavailable" ||
+        device.status === "unknown"
+      ) {
+        return null;
+      }
+
+      const level = Number(device.battery_level);
+
+      return Number.isFinite(level) ? level : null;
+    };
+
+    const sortedDevices = [...devices].sort((a, b) => {
+      const levelA = getSortableBatteryLevel(a);
+      const levelB = getSortableBatteryLevel(b);
+
+      if (levelA === null && levelB === null) {
+        return 0;
+      }
+
+      if (levelA === null) {
+        return 1;
+      }
+
+      if (levelB === null) {
+        return -1;
+      }
+
+      return levelA - levelB;
+    });
+
+    return sortedDevices.map((device) => {
       const name = this._escapeHtml(
         device.name ||
         device.entity_name ||

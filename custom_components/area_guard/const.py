@@ -3,6 +3,7 @@ DOMAIN = "area_guard"
 
 CONF_NAME = "name"
 CONF_AREA_ID = "area_id"
+CONF_IS_CENTRAL = "is_central"
 
 CONF_BATTERY_WARNING = "battery_warning"
 CONF_BATTERY_CRITICAL = "battery_critical"

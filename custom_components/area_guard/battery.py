@@ -5,6 +5,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_AREA_ID,
+    CONF_IS_CENTRAL,
     CONF_BATTERY_WARNING,
     CONF_BATTERY_CRITICAL,
     DEFAULT_BATTERY_WARNING,
@@ -17,6 +18,13 @@ async def get_area_sensor_entities(hass: HomeAssistant, entry):
     """Ermittelt alle Entitäten eines bestimmten Bereichs."""
 
     settings = get_entry_settings(entry)
+
+    if settings.get(CONF_IS_CENTRAL, False):
+        return [
+            entity.entity_id
+            for entity in er.async_get(hass).entities.values()
+        ]
+
     area_id = settings[CONF_AREA_ID]
 
     device_registry = dr.async_get(hass)
@@ -41,7 +49,7 @@ async def get_area_sensor_entities(hass: HomeAssistant, entry):
 
 
 async def get_battery_entities(hass: HomeAssistant, entry):
-    """Ermittelt Batterie-Entitäten eines bestimmten Bereichs."""
+    """Ermittelt Batterie-Entitäten eines Bereichs oder zentral."""
 
     area_entities = await get_area_sensor_entities(hass, entry)
 
@@ -156,7 +164,6 @@ async def get_offline_devices(hass: HomeAssistant, entry):
 
     entity_registry = er.async_get(hass)
 
-    # Geräte ermitteln, denen eine Batterie-Entität zugeordnet ist.
     battery_device_ids = set()
     standalone_batteries = []
 
@@ -174,7 +181,6 @@ async def get_offline_devices(hass: HomeAssistant, entry):
 
     offline_devices = []
 
-    # Geräte mit mehreren Entitäten prüfen.
     for device_id in battery_device_ids:
 
         device_entities = [
@@ -195,7 +201,6 @@ async def get_offline_devices(hass: HomeAssistant, entry):
         if all_unavailable:
             offline_devices.append(device_id)
 
-    # Batterie-Entitäten ohne zugeordnetes Gerät einzeln behandeln.
     for entity_id in standalone_batteries:
 
         state = hass.states.get(entity_id)

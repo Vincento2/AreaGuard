@@ -1,5 +1,5 @@
 
-from homeassistant import config_entries
+from homeassistant import config_entries, data_entry_flow
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers import area_registry as ar
@@ -9,6 +9,7 @@ import voluptuous as vol
 from .const import (
     DOMAIN,
     CONF_AREA_ID,
+    CONF_IS_CENTRAL,
     CONF_NAME,
     CONF_BATTERY_WARNING,
     CONF_BATTERY_CRITICAL,
@@ -27,6 +28,7 @@ from .const import (
     DEFAULT_NOTIFY_OFFLINE,
     DEFAULT_NOTIFY_RECOVERY,
 )
+from .helpers import get_entry_settings
 
 
 class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -39,14 +41,31 @@ class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return AreaGuardOptionsFlow()
 
     async def async_step_user(self, user_input=None):
-        """Select the Home Assistant area."""
+        """Select monitoring mode and area."""
 
         if user_input is not None:
-            self._area_id = user_input[CONF_AREA_ID]
+            self._is_central = user_input[CONF_IS_CENTRAL]
+
+            if self._is_central:
+                self._area_id = None
+            else:
+                self._area_id = user_input[CONF_AREA_ID]
+
             return await self.async_step_name()
 
         data_schema = vol.Schema({
-            vol.Required(CONF_AREA_ID): selector.AreaSelector(),
+            vol.Required(
+                CONF_IS_CENTRAL,
+                default=False,
+            ): selector.BooleanSelector(),
+
+            data_entry_flow.Required(
+                CONF_AREA_ID,
+                visible={
+                    "field": CONF_IS_CENTRAL,
+                    "value": False,
+                },
+            ): selector.AreaSelector(),
         })
 
         return self.async_show_form(
@@ -57,10 +76,16 @@ class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_name(self, user_input=None):
         """Set the AreaGuard name."""
 
-        area_registry = ar.async_get(self.hass)
-        area = area_registry.async_get_area(self._area_id)
-
-        suggested_name = f"AreaGuard - {area.name}"
+        if self._is_central:
+            suggested_name = "AreaGuard - Central"
+        else:
+            area_registry = ar.async_get(self.hass)
+            area = area_registry.async_get_area(self._area_id)
+            suggested_name = (
+                f"AreaGuard - {area.name}"
+                if area
+                else "AreaGuard"
+            )
 
         if user_input is not None:
             self._name = user_input[CONF_NAME]
@@ -82,18 +107,8 @@ class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Configure battery thresholds and availability monitoring."""
 
         if user_input is not None:
-            return self.async_create_entry(
-                title=self._name,
-                data={
-                    CONF_NAME: self._name,
-                    CONF_AREA_ID: self._area_id,
-                    CONF_BATTERY_WARNING: user_input[CONF_BATTERY_WARNING],
-                    CONF_BATTERY_CRITICAL: user_input[CONF_BATTERY_CRITICAL],
-                    CONF_MONITOR_AVAILABILITY: user_input[
-                        CONF_MONITOR_AVAILABILITY
-                    ],
-                },
-            )
+            self._battery_settings = user_input
+            return await self.async_step_notifications()
 
         data_schema = vol.Schema({
             vol.Required(
@@ -133,6 +148,77 @@ class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=data_schema,
         )
 
+    async def async_step_notifications(self, user_input=None):
+        """Configure notifications during initial setup."""
+
+        if user_input is not None:
+            data = {
+                CONF_NAME: self._name,
+                CONF_IS_CENTRAL: self._is_central,
+                **self._battery_settings,
+                **user_input,
+            }
+
+            if not self._is_central:
+                data[CONF_AREA_ID] = self._area_id
+
+            return self.async_create_entry(
+                title=self._name,
+                data=data,
+            )
+
+        notification_services = [
+            {
+                "label": f"notify.{service}",
+                "value": f"notify.{service}",
+            }
+            for service in self.hass.services.async_services_for_domain(
+                "notify"
+            )
+        ]
+
+        data_schema = vol.Schema({
+            vol.Required(
+                CONF_NOTIFICATIONS_ENABLED,
+                default=DEFAULT_NOTIFICATIONS_ENABLED,
+            ): selector.BooleanSelector(),
+
+            vol.Optional(
+                CONF_NOTIFICATION_SERVICE,
+                default="",
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=notification_services,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+
+            vol.Required(
+                CONF_NOTIFY_BATTERY_WARNING,
+                default=DEFAULT_NOTIFY_BATTERY_WARNING,
+            ): selector.BooleanSelector(),
+
+            vol.Required(
+                CONF_NOTIFY_BATTERY_CRITICAL,
+                default=DEFAULT_NOTIFY_BATTERY_CRITICAL,
+            ): selector.BooleanSelector(),
+
+            vol.Required(
+                CONF_NOTIFY_OFFLINE,
+                default=DEFAULT_NOTIFY_OFFLINE,
+            ): selector.BooleanSelector(),
+
+            vol.Required(
+                CONF_NOTIFY_RECOVERY,
+                default=DEFAULT_NOTIFY_RECOVERY,
+            ): selector.BooleanSelector(),
+        })
+
+        return self.async_show_form(
+            step_id="notifications",
+            data_schema=data_schema,
+        )
+
 
 class AreaGuardOptionsFlow(config_entries.OptionsFlow):
     """Handle AreaGuard options."""
@@ -151,6 +237,13 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
     async def async_step_general(self, user_input=None):
         """Manage general AreaGuard settings."""
 
+        current_settings = {
+            **self.config_entry.data,
+            **self.config_entry.options,
+        }
+
+        is_central = current_settings.get(CONF_IS_CENTRAL, False)
+
         if user_input is not None:
             self.hass.config_entries.async_update_entry(
                 self.config_entry,
@@ -165,22 +258,20 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
                 },
             )
 
-        current_settings = {
-            **self.config_entry.data,
-            **self.config_entry.options,
-        }
-
-        data_schema = vol.Schema({
+        schema = {
             vol.Required(
                 CONF_NAME,
                 default=current_settings.get(CONF_NAME, "AreaGuard"),
             ): str,
+        }
 
-            vol.Required(
+        if not is_central:
+            schema[vol.Required(
                 CONF_AREA_ID,
                 default=current_settings.get(CONF_AREA_ID),
-            ): selector.AreaSelector(),
+            )] = selector.AreaSelector()
 
+        schema.update({
             vol.Required(
                 CONF_BATTERY_WARNING,
                 default=current_settings.get(
@@ -224,7 +315,7 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
 
         return self.async_show_form(
             step_id="general",
-            data_schema=data_schema,
+            data_schema=vol.Schema(schema),
         )
 
     async def async_step_notifications(self, user_input=None):
@@ -255,6 +346,16 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
             **self.config_entry.options,
         }
 
+        notification_services = [
+            {
+                "label": f"notify.{service}",
+                "value": f"notify.{service}",
+            }
+            for service in self.hass.services.async_services_for_domain(
+                "notify"
+            )
+        ]
+
         data_schema = vol.Schema({
             vol.Required(
                 CONF_NOTIFICATIONS_ENABLED,
@@ -272,15 +373,7 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
                 ),
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=[
-                        {
-                            "label": f"notify.{service}",
-                            "value": f"notify.{service}",
-                        }
-                        for service in self.hass.services.async_services_for_domain(
-                            "notify"
-                        )
-                    ],
+                    options=notification_services,
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
@@ -326,10 +419,7 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
     async def async_step_test_notification(self, user_input=None):
         """Send a test notification."""
 
-        current_settings = {
-            **self.config_entry.data,
-            **self.config_entry.options,
-        }
+        current_settings = get_entry_settings(self.config_entry)
 
         notification_service = current_settings.get(
             CONF_NOTIFICATION_SERVICE
@@ -343,21 +433,13 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
 
             if not notification_service:
-                return self.async_show_form(
-                    step_id="test_notification",
-                    data_schema=vol.Schema({}),
-                    errors={
-                        "base": "no_notification_service"
-                    },
+                return self.async_abort(
+                    reason="no_notification_service"
                 )
 
             if not notifications_enabled:
-                return self.async_show_form(
-                    step_id="test_notification",
-                    data_schema=vol.Schema({}),
-                    errors={
-                        "base": "notifications_disabled"
-                    },
+                return self.async_abort(
+                    reason="notifications_disabled"
                 )
 
             domain, service = notification_service.split(".", 1)

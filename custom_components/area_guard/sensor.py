@@ -10,6 +10,7 @@ from homeassistant.helpers import area_registry as ar
 
 from .const import (
     CONF_AREA_ID,
+    CONF_IS_CENTRAL,
     CONF_MONITOR_AVAILABILITY,
     CONF_BATTERY_WARNING,
     CONF_BATTERY_CRITICAL,
@@ -73,12 +74,15 @@ class AreaGuardBaseSensor(SensorEntity):
         area_registry = ar.async_get(self.hass)
         area = area_registry.areas.get(area_id) if area_id else None
 
+        is_central = settings.get(CONF_IS_CENTRAL, False)
+
         attributes = {
             "area_guard_entry_id": self._entry.entry_id,
             "area_guard_area_id": area_id,
             "area_guard_area_name": area.name if area else None,
             "area_guard_instance_name": self._entry.title,
             "area_guard_sensor_type": self._sensor_type,
+            "area_guard_is_central": is_central,
         }
 
         if self._sensor_type == "battery_count":
@@ -87,7 +91,7 @@ class AreaGuardBaseSensor(SensorEntity):
         return attributes
 
     async def async_added_to_hass(self):
-        """Start monitoring the selected area."""
+        """Start monitoring the selected area or all entities centrally."""
 
         await self._refresh_entities()
 

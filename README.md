@@ -1,22 +1,27 @@
+
 # AreaGuard
 
-**A Home Assistant integration for monitoring batteries and device availability by area.**
+**A Home Assistant integration for monitoring batteries and device availability by area or centrally.**
 
-AreaGuard helps you keep track of the status of devices in Home Assistant. Instead of manually checking individual battery sensors, AreaGuard combines relevant information for a selected Home Assistant area in one place.
+AreaGuard helps you keep track of the status of devices in Home Assistant. It automatically discovers battery sensors and combines relevant information in a clear overview. Monitor individual Home Assistant areas independently or use Central Monitoring to keep track of battery devices across your entire Home Assistant installation.
 
 ## Features
 
-- **Automatic Detection:** Automatically discovers battery sensors based on their assigned Home Assistant area.
+- **Automatic Detection:** Automatically discovers battery sensors based on their assigned Home Assistant area or across the entire installation when using Central Monitoring.
+- **Area-Based Monitoring:** Monitor battery devices in individual Home Assistant areas.
+- **Central Battery Monitoring:** Monitor battery devices across all Home Assistant areas with a dedicated central instance.
 - **Battery Warnings:** Detects devices whose battery level reaches or falls below the configurable warning threshold.
 - **Critical Batteries:** Identifies critically low battery levels using a separate threshold.
 - **Notifications:** Automatically sends notifications when new warning or critical battery states are detected.
 - **Duplicate Prevention:** Notifications are only sent when a device changes its warning status.
 - **Persistent Status:** Active warnings are preserved across Home Assistant restarts without triggering duplicate notifications.
-- **Test Notifications:** Allows you to verify the selected notification service.
+- **Test Notifications:** Allows you to verify the selected notification service and provides clear feedback when notifications are disabled or no service is configured.
 - **Offline Detection:** Detects unavailable battery sensors and completely offline devices.
-- **Flexible Configuration:** Area, display name, and battery thresholds can be configured individually.
+- **Flexible Configuration:** Area, display name, battery thresholds, and notification settings can be configured individually.
 - **Optional Monitoring:** Device availability monitoring can be disabled if not required.
 - **Compact Card:** Provides a compact overview of battery monitoring directly in the Home Assistant dashboard.
+- **Detailed Card View:** Displays monitored battery devices, their battery levels, and their current status.
+- **Battery-Level Sorting:** Sorts devices in the detailed card view by battery level, with the lowest levels displayed first.
 - **Automatic Area Selection:** Select an existing AreaGuard instance when configuring the card.
 - **Automatic Sensor Discovery:** Automatically identifies the required sensors using their metadata.
 - **Automatic Card Registration:** The Compact Card is provided and registered by the integration itself. Manual resource registration is not required.
@@ -25,11 +30,13 @@ AreaGuard helps you keep track of the status of devices in Home Assistant. Inste
 
 During setup, the following options can be configured:
 
-- Monitored Home Assistant area
+- Monitoring mode: individual area or central battery monitoring
+- Monitored Home Assistant area (area-based monitoring only)
 - Custom instance name
 - Battery warning threshold (default: 25%)
 - Critical battery threshold (default: 10%)
 - Enable or disable device availability monitoring
+- Notification settings
 
 Notification settings can be configured separately for each AreaGuard instance:
 
@@ -37,7 +44,10 @@ Notification settings can be configured separately for each AreaGuard instance:
 - Select the notification service
 - Enable regular battery warnings
 - Enable critical battery warnings
+- Configure offline and recovery notification preferences
 - Send a test notification
+
+Central Monitoring focuses exclusively on battery monitoring and does not provide an area Health Score.
 
 ## Notification Logic
 
@@ -59,28 +69,30 @@ When the battery level recovers, the warning state is reset. If the battery leve
 
 ## Development Status
 
-AreaGuard is currently available as a public beta.
+AreaGuard **v0.1.0** is the first stable release.
 
-The integration has been tested in a production Home Assistant environment, including installation through HACS as a custom repository.
+The integration has been tested in a Home Assistant environment, including installation through HACS as a custom repository.
 
 Both Home Assistant (Hassfest) and HACS validation checks pass successfully.
 
 ### Implemented Features
 
 - Setup through the Home Assistant configuration flow
-- Automatic battery sensor discovery
-- Area-based monitoring
+- Individual area-based monitoring
+- Central battery monitoring across all Home Assistant areas
 - Configurable battery thresholds
 - Separate tracking of warning and critical battery levels
 - Detection of unavailable battery sensors and devices
 - Automatic updates when entity states or area assignments change
 - Options flow for modifying settings after setup
-- Area-specific notification settings
+- Area-specific and central notification settings
 - Automatic warning and critical battery notifications
 - Duplicate notification prevention
 - Persistent warning states across Home Assistant restarts
-- Test notification functionality
+- Test notification functionality and error handling
 - AreaGuard Compact Card
+- Detailed device list in the Compact Card
+- Battery-level sorting in the detailed card view
 - Automatic area and sensor discovery for the Compact Card
 - Automatic delivery and registration of the Compact Card
 - German and English interface translations
@@ -88,7 +100,7 @@ Both Home Assistant (Hassfest) and HACS validation checks pass successfully.
 
 ## Installation
 
-AreaGuard is currently available through HACS as a custom repository.
+AreaGuard is available through HACS as a custom repository.
 
 ### Install via HACS
 
@@ -108,8 +120,6 @@ AreaGuard is currently available through HACS as a custom repository.
 
 The AreaGuard Compact Card is automatically provided and registered by the integration. No separate installation of the JavaScript file or manual dashboard resource registration is required.
 
-## Planned Development
-
-AreaGuard is being developed incrementally. Further improvements, additional features and compatibility enhancements are planned.
+## Feedback and Support
 
 Feedback, bug reports and feature requests are welcome through the [GitHub Issues](https://github.com/Vincento2/AreaGuard/issues) section.

@@ -3,9 +3,10 @@
   "config": {
     "step": {
       "user": {
-        "title": "Bereich auswählen",
-        "description": "Wähle den Home-Assistant-Bereich aus, den AreaGuard überwachen soll.",
+        "title": "Überwachungsart auswählen",
+        "description": "Entscheide, ob AreaGuard einen einzelnen Bereich oder zentral alle Batteriegeräte überwachen soll.",
         "data": {
+          "is_central": "Zentrale Batterieüberwachung",
           "area_id": "Bereich"
         }
       },
@@ -23,6 +24,18 @@
           "battery_warning": "Batteriewarnung ab",
           "battery_critical": "Kritischer Batteriestand ab",
           "monitor_availability": "Geräteverfügbarkeit überwachen"
+        }
+      },
+      "notifications": {
+        "title": "Benachrichtigungen konfigurieren",
+        "description": "Lege fest, ob und über welchen Dienst AreaGuard dich über Batterieereignisse informieren soll.",
+        "data": {
+          "notifications_enabled": "Benachrichtigungen aktivieren",
+          "notification_service": "Empfänger",
+          "notify_battery_warning": "Batteriewarnungen",
+          "notify_battery_critical": "Kritische Batteriewarnungen",
+          "notify_offline": "Offline-Meldungen",
+          "notify_recovery": "Wiederherstellungsmeldungen"
         }
       }
     }
@@ -70,9 +83,7 @@
       }
     },
     "abort": {
-      "test_notification_sent": "Testbenachrichtigung wurde gesendet."
-    },
-    "error": {
+      "test_notification_sent": "Testbenachrichtigung wurde gesendet.",
       "no_notification_service": "Bitte wähle zuerst einen Benachrichtigungsdienst aus.",
       "notifications_disabled": "Bitte aktiviere zuerst die Benachrichtigungen."
     }
