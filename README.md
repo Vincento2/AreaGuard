@@ -122,9 +122,9 @@ The AreaGuard Compact Card is automatically provided and registered by the integ
 
 ## Development Status
 
-AreaGuard **v0.1.1** is currently the latest published stable release.
+AreaGuard **v0.1.2** is the latest stable release.
 
-The next planned release, **v0.1.2**, focuses on performance, reliability, and internal cleanup.
+This release focuses on performance, reliability, and internal improvements.
 
 ### Implemented Features
 
