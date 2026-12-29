@@ -20,12 +20,13 @@ from .const import (
     CONF_IS_CENTRAL,
 )
 from .helpers import get_entry_settings
+from .coordinator import async_setup_area_guard_coordinator
 from .notifications import async_setup_notifications
 
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-CARD_VERSION = "1.3.2"
+CARD_VERSION = "1.3.4"
 STATIC_URL = f"/{DOMAIN}"
 STATIC_DIR = Path(__file__).parent / "www"
 CARD_URL = f"{STATIC_URL}/area-guard-card.js?v={CARD_VERSION}"
@@ -214,6 +215,17 @@ async def async_setup_entry(
 ) -> bool:
     """Set up AreaGuard from a config entry."""
 
+    # Create the shared coordinator before setting up the sensors.
+    coordinator = await async_setup_area_guard_coordinator(
+        hass,
+        entry,
+    )
+
+    hass.data.setdefault(DOMAIN, {})
+    hass.data[DOMAIN][entry.entry_id] = coordinator
+
+    entry.async_on_unload(coordinator.async_unload)
+
     await hass.config_entries.async_forward_entry_setups(
         entry,
         ["sensor"],
@@ -224,6 +236,7 @@ async def async_setup_entry(
     unsubscribe_notifications = await async_setup_notifications(
         hass,
         entry,
+        coordinator,
     )
 
     entry.async_on_unload(unsubscribe_notifications)
@@ -283,6 +296,8 @@ async def async_unload_entry(
             },
             blocking=True,
         )
+
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
 
         other_loaded_entries = [
             other_entry

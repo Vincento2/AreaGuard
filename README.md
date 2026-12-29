@@ -1,3 +1,4 @@
+
 # AreaGuard
 
 **A Home Assistant integration for monitoring batteries and device availability by area or centrally.**
@@ -22,16 +23,18 @@ AreaGuard helps you keep track of the status of devices in Home Assistant. It au
 - **Central Battery Monitoring:** Monitor battery devices across all Home Assistant areas with a dedicated central instance.
 - **Battery Warnings:** Detects devices whose battery level reaches or falls below the configurable warning threshold.
 - **Critical Batteries:** Identifies critically low battery levels using a separate threshold.
-- **Notifications:** Automatically sends notifications when new warning or critical battery states are detected.
-- **Duplicate Prevention:** Notifications are only sent when a device changes its warning status.
-- **Persistent Status:** Active warnings are preserved across Home Assistant restarts without triggering duplicate notifications.
+- **Offline Detection:** Detects unavailable battery sensors and devices whose enabled entity siblings are all unavailable.
+- **Recovery Detection:** Detects when previously unavailable devices become available again.
+- **Flexible Notifications:** Configure battery warning, critical battery, offline, and recovery notifications independently.
+- **Duplicate Prevention:** Notifications are only sent when a monitored entity or device enters a new status.
+- **Persistent Status:** Active warning and offline states are preserved across Home Assistant restarts to prevent duplicate notifications.
 - **Test Notifications:** Allows you to verify the selected notification service and provides clear feedback when notifications are disabled or no service is configured.
-- **Offline Detection:** Detects unavailable battery sensors and completely offline devices.
-- **Flexible Configuration:** Area, display name, battery thresholds, and notification settings can be configured individually.
-- **Optional Monitoring:** Device availability monitoring can be disabled if not required.
+- **Event-Driven Updates:** Uses a shared data coordinator to process relevant state and registry changes without periodic polling.
+- **Centralized Calculations:** Battery levels, warning states, critical states, and device availability are calculated once and shared with sensors and notifications.
 - **Compact Card:** Provides a compact overview of battery monitoring directly in the Home Assistant dashboard.
 - **Detailed Card View:** Displays monitored battery devices, their battery levels, and their current status.
 - **Battery-Level Sorting:** Sorts devices in the detailed card view by battery level, with the lowest levels displayed first.
+- **Central Area Grouping:** Groups battery devices by their assigned Home Assistant areas in the Central Card. Devices without an assigned area are listed separately.
 - **Automatic Area Selection:** Select an existing AreaGuard instance when configuring the card.
 - **Automatic Sensor Discovery:** Automatically identifies the required sensors using their metadata.
 - **Automatic Card Registration:** The Compact Card is provided and registered by the integration itself. Manual resource registration is not required.
@@ -54,18 +57,19 @@ Notification settings can be configured separately for each AreaGuard instance:
 - Select the notification service
 - Enable regular battery warnings
 - Enable critical battery warnings
-- Configure offline and recovery notification preferences
+- Enable offline notifications
+- Enable recovery notifications
 - Send a test notification
 
-Central Monitoring focuses exclusively on battery monitoring and does not provide an area Health Score.
+Central Monitoring focuses exclusively on battery monitoring and does not provide an area Health Score. Health Score functionality is planned for a future release.
 
 ## Notification Logic
 
 AreaGuard distinguishes between three battery states:
 
 - **Normal:** Battery level is above the warning threshold.
-- **Warning:** Battery level is between the warning and critical thresholds, including the warning threshold.
-- **Critical:** Battery level reaches or falls below the critical threshold.
+- **Warning:** Battery level is above the critical threshold and at or below the warning threshold.
+- **Critical:** Battery level is at or below the critical threshold.
 
 With the default thresholds of 25% and 10%:
 
@@ -73,13 +77,30 @@ With the default thresholds of 25% and 10%:
 - Above 10% up to and including 25%: Warning
 - 10% or below: Critical
 
-A notification is only triggered when a device enters a new warning state. Further changes within the same state do not generate additional notifications.
+A notification is triggered when a battery entity enters a new warning or critical state. Repeated updates within the same state do not generate additional notifications.
 
-When the battery level recovers, the warning state is reset. If the battery level drops again, a new notification can be triggered.
+If a battery changes from warning to critical, the new critical state can trigger a notification. When the battery returns to a normal level, its active warning state is reset and a recovery notification can be sent.
+
+### Device Availability
+
+AreaGuard distinguishes between unavailable battery sensors and completely unavailable devices.
+
+For devices with multiple enabled entities, a device is considered offline only when all of its registered enabled entities are unavailable. Standalone battery entities without an associated device are monitored individually.
+
+When a previously offline device becomes available again, AreaGuard detects the recovery and can send a corresponding notification.
+
+Offline and recovery notifications can be enabled or disabled independently.
+
+Active notification states are stored persistently. During startup, AreaGuard retains previously stored states while relevant entities are still initializing. This prevents duplicate notifications when Home Assistant restarts.
 
 ## Installation
 
 AreaGuard is available through HACS as a custom repository.
+
+### Requirements
+
+- Home Assistant 2026.11.0 or newer
+- HACS
 
 ### Install via HACS
 
@@ -101,11 +122,9 @@ The AreaGuard Compact Card is automatically provided and registered by the integ
 
 ## Development Status
 
-AreaGuard **v0.1.1** is the latest stable release.
+AreaGuard **v0.1.1** is currently the latest published stable release.
 
-The integration has been tested in a Home Assistant environment, including installation through HACS as a custom repository.
-
-Both Home Assistant (Hassfest) and HACS validation checks pass successfully.
+The next planned release, **v0.1.2**, focuses on performance, reliability, and internal cleanup.
 
 ### Implemented Features
 
@@ -115,20 +134,32 @@ Both Home Assistant (Hassfest) and HACS validation checks pass successfully.
 - Configurable battery thresholds
 - Separate tracking of warning and critical battery levels
 - Detection of unavailable battery sensors and devices
-- Automatic updates when entity states or area assignments change
+- Automatic updates when relevant entity states or registry assignments change
+- Shared event-driven data coordinator
+- Centralized battery and device availability calculations
+- Optimized monitoring of battery entities and their device siblings
+- Managed listener lifecycle and cleanup
 - Options flow for modifying settings after setup
 - Area-specific and central notification settings
-- Automatic warning and critical battery notifications
+- Automatic battery warning and critical battery notifications
+- Offline and recovery notifications
 - Duplicate notification prevention
-- Persistent warning states across Home Assistant restarts
+- Persistent warning and availability states across Home Assistant restarts
 - Test notification functionality and error handling
 - AreaGuard Compact Card
 - Detailed device list in the Compact Card
 - Battery-level sorting in the detailed card view
+- Central battery grouping by Home Assistant area
 - Automatic area and sensor discovery for the Compact Card
 - Automatic delivery and registration of the Compact Card
 - German and English interface translations
-- Replacement of a deprecated device registry lookup to improve future Home Assistant compatibility
+
+### Planned Features
+
+- Area-based Health Scores
+- Central overall Health Score
+- Dedicated AreaGuard dashboard
+- Additional AreaGuard monitoring features
 
 ## Feedback and Support
 

@@ -1,5 +1,5 @@
 
-const CARD_VERSION = "1.3.3";
+const CARD_VERSION = "1.3.4";
 
 const CARD_TRANSLATIONS = {
   de: {
@@ -30,7 +30,6 @@ const CARD_TRANSLATIONS = {
     statusCritical: "Kritisch",
     statusUnavailable: "Nicht verfügbar",
     statusUnknown: "Unbekannt",
-    batteryLevel: "Batteriestand",
     close: "Schließen",
     configurationError: "Konfigurationsfehler",
     areaNotFound: "Bereich nicht gefunden",
@@ -65,7 +64,6 @@ const CARD_TRANSLATIONS = {
     statusCritical: "Critical",
     statusUnavailable: "Unavailable",
     statusUnknown: "Unknown",
-    batteryLevel: "Battery level",
     close: "Close",
     configurationError: "Configuration error",
     areaNotFound: "Area not found",
@@ -633,11 +631,6 @@ class AreaGuardCard extends HTMLElement {
           --mdc-icon-size: 16px;
         }
 
-        ha-card {
-          padding: 18px;
-          overflow: hidden;
-        }
-
         .intro {
           display: flex;
           align-items: center;
@@ -1010,7 +1003,7 @@ class AreaGuardCard extends HTMLElement {
     });
   }
 
-  _renderAreaError(instanceName) {
+  _renderAreaError() {
     return `
       <ha-card class="area-error-card">
         <div class="area-error-header">
@@ -1079,7 +1072,7 @@ class AreaGuardCard extends HTMLElement {
 
     if (areaMissing) {
       this._closeDialog();
-      cardRoot.innerHTML = this._renderAreaError(instanceName);
+      cardRoot.innerHTML = this._renderAreaError();
       return;
     }
 

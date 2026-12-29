@@ -1,8 +1,10 @@
 
 """AreaGuard notification handling."""
 
-from homeassistant.core import HomeAssistant, Event
-from homeassistant.helpers.event import async_track_state_change_event
+import asyncio
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import (
@@ -11,23 +13,25 @@ from .const import (
     CONF_NOTIFICATION_SERVICE,
     CONF_NOTIFY_BATTERY_WARNING,
     CONF_NOTIFY_BATTERY_CRITICAL,
-    CONF_BATTERY_WARNING,
-    CONF_BATTERY_CRITICAL,
+    CONF_NOTIFY_OFFLINE,
+    CONF_NOTIFY_RECOVERY,
+    CONF_MONITOR_AVAILABILITY,
     DEFAULT_NOTIFICATIONS_ENABLED,
     DEFAULT_NOTIFY_BATTERY_WARNING,
     DEFAULT_NOTIFY_BATTERY_CRITICAL,
-    DEFAULT_BATTERY_WARNING,
-    DEFAULT_BATTERY_CRITICAL,
+    DEFAULT_NOTIFY_OFFLINE,
+    DEFAULT_NOTIFY_RECOVERY,
 )
 from .helpers import get_entry_settings
-from .battery import (
-    get_area_sensor_entities,
-    get_battery_entities,
-)
+from .coordinator import AreaGuardCoordinator
 
 
-async def async_setup_notifications(hass: HomeAssistant, entry):
-    """Set up persistent battery notifications."""
+async def async_setup_notifications(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    coordinator: AreaGuardCoordinator,
+):
+    """Set up persistent battery and availability notifications."""
 
     store = Store(
         hass,
@@ -37,13 +41,84 @@ async def async_setup_notifications(hass: HomeAssistant, entry):
 
     stored_data = await store.async_load() or {}
 
-    # Load existing states and migrate the previous storage format.
     active_statuses = dict(
         stored_data.get("active_statuses", {})
     )
 
+    # Migrate warning states saved by older AreaGuard versions.
     for entity_id in stored_data.get("active_warnings", []):
         active_statuses.setdefault(entity_id, "warning")
+
+    processing_lock = asyncio.Lock()
+
+    def get_settings():
+        """Return the current effective AreaGuard settings."""
+
+        return get_entry_settings(entry)
+
+    def get_battery_details(data):
+        """Return battery details indexed by entity ID."""
+
+        return {
+            battery["entity_id"]: battery
+            for battery in data.get("battery_details", [])
+        }
+
+    def get_batteries_by_device(batteries_by_id):
+        """Return one representative battery entry per device."""
+
+        batteries_by_device = {}
+
+        for battery in batteries_by_id.values():
+            device_id = battery.get("device_id")
+
+            if device_id is not None:
+                batteries_by_device.setdefault(
+                    device_id,
+                    battery,
+                )
+
+        return batteries_by_device
+
+    def get_offline_targets(
+        data,
+        batteries_by_id,
+        batteries_by_device,
+    ):
+        """Build one offline target per device or standalone battery."""
+
+        targets = {}
+
+        for device_id in data.get("offline_devices", set()):
+            # Standalone entities are handled separately below.
+            if device_id not in data.get("monitored_device_ids", set()):
+                continue
+
+            battery = batteries_by_device.get(device_id)
+
+            if battery is None:
+                continue
+
+            targets[f"device:{device_id}"] = {
+                "name": battery["name"],
+            }
+
+        offline_batteries = data.get(
+            "offline_battery_entities",
+            set(),
+        )
+
+        for entity_id in offline_batteries:
+            battery = batteries_by_id.get(entity_id)
+
+            if battery is None or battery.get("device_id") is not None:
+                continue
+
+            targets[f"entity:{entity_id}"] = {
+                "name": battery["name"],
+            }
+
+        return targets
 
     async def save_state():
         """Persist active notification states."""
@@ -52,47 +127,26 @@ async def async_setup_notifications(hass: HomeAssistant, entry):
             "active_statuses": active_statuses,
         })
 
-    def get_battery_status(entity_id):
-        """Determine the current battery status."""
+    async def send_notification(
+        name: str,
+        status: str,
+        *,
+        level: int | float | None = None,
+        unit: str = "%",
+    ) -> None:
+        """Send a notification when the matching option is enabled."""
 
-        state = hass.states.get(entity_id)
-
-        if state is None:
-            return None
-
-        try:
-            level = float(state.state)
-        except (TypeError, ValueError):
-            return None
-
-        settings = get_entry_settings(entry)
-
-        warning_threshold = settings.get(
-            CONF_BATTERY_WARNING,
-            DEFAULT_BATTERY_WARNING,
-        )
-
-        critical_threshold = settings.get(
-            CONF_BATTERY_CRITICAL,
-            DEFAULT_BATTERY_CRITICAL,
-        )
-
-        if level <= critical_threshold:
-            return "critical"
-
-        if level <= warning_threshold:
-            return "warning"
-
-        return None
-
-    async def send_notification(entity_id, status):
-        """Send a battery notification."""
-
-        settings = get_entry_settings(entry)
+        settings = get_settings()
 
         if not settings.get(
             CONF_NOTIFICATIONS_ENABLED,
             DEFAULT_NOTIFICATIONS_ENABLED,
+        ):
+            return
+
+        if status in ("offline", "recovery") and not settings.get(
+            CONF_MONITOR_AVAILABILITY,
+            True,
         ):
             return
 
@@ -102,7 +156,10 @@ async def async_setup_notifications(hass: HomeAssistant, entry):
                 DEFAULT_NOTIFY_BATTERY_WARNING,
             )
             title = "AreaGuard – Batteriewarnung"
-            message_prefix = "hat einen niedrigen Batteriestand von"
+            message = (
+                f"{name} hat einen niedrigen Batteriestand von "
+                f"{level if level is not None else '?'} {unit}."
+            )
 
         elif status == "critical":
             enabled = settings.get(
@@ -110,7 +167,26 @@ async def async_setup_notifications(hass: HomeAssistant, entry):
                 DEFAULT_NOTIFY_BATTERY_CRITICAL,
             )
             title = "AreaGuard – Kritischer Batteriestand"
-            message_prefix = "hat einen kritischen Batteriestand von"
+            message = (
+                f"{name} hat einen kritischen Batteriestand von "
+                f"{level if level is not None else '?'} {unit}."
+            )
+
+        elif status == "offline":
+            enabled = settings.get(
+                CONF_NOTIFY_OFFLINE,
+                DEFAULT_NOTIFY_OFFLINE,
+            )
+            title = "AreaGuard – Gerät nicht erreichbar"
+            message = f"{name} ist nicht erreichbar."
+
+        elif status == "recovery":
+            enabled = settings.get(
+                CONF_NOTIFY_RECOVERY,
+                DEFAULT_NOTIFY_RECOVERY,
+            )
+            title = "AreaGuard – Status wiederhergestellt"
+            message = f"{name} ist wieder erreichbar."
 
         else:
             return
@@ -122,156 +198,305 @@ async def async_setup_notifications(hass: HomeAssistant, entry):
             CONF_NOTIFICATION_SERVICE
         )
 
-        if not notification_service:
+        if (
+            not isinstance(notification_service, str)
+            or "." not in notification_service
+        ):
             return
-
-        state = hass.states.get(entity_id)
-
-        if state is None:
-            return
-
-        name = state.attributes.get(
-            "friendly_name",
-            entity_id,
-        )
 
         domain, service = notification_service.split(".", 1)
+
+        if not domain or not service:
+            return
 
         await hass.services.async_call(
             domain,
             service,
             {
                 "title": title,
-                "message": (
-                    f"{name} {message_prefix} "
-                    f"{state.state} %."
-                ),
+                "message": message,
             },
             blocking=True,
         )
 
     async def synchronize_startup():
-        """Synchronize notification states without sending messages."""
+        """Synchronize saved states without sending startup notifications."""
 
-        area_entities = await get_area_sensor_entities(
-            hass,
-            entry,
+        data = coordinator.data
+        batteries_by_id = get_battery_details(data)
+        batteries_by_device = get_batteries_by_device(batteries_by_id)
+
+        monitored_batteries = data.get("battery_entities", set())
+        monitored_devices = data.get("monitored_device_ids", set())
+        device_state_complete = data.get("device_state_complete", {})
+
+        settings = get_settings()
+        monitor_availability = settings.get(
+            CONF_MONITOR_AVAILABILITY,
+            True,
         )
 
-        battery_entities = set(
-            await get_battery_entities(hass, entry)
+        offline_targets = (
+            get_offline_targets(
+                data,
+                batteries_by_id,
+                batteries_by_device,
+            )
+            if monitor_availability
+            else {}
         )
 
         previous_statuses = dict(active_statuses)
-        active_statuses.clear()
+        synchronized_statuses = {}
 
-        for entity_id in battery_entities:
-            state = hass.states.get(entity_id)
+        # Keep warning states for entities whose integrations have not
+        # published a usable value yet. This prevents duplicate alerts after
+        # a Home Assistant restart.
+        for entity_id in monitored_batteries:
+            battery = batteries_by_id.get(entity_id)
+            previous_status = previous_statuses.get(entity_id)
 
-            if state is None:
-                continue
+            current_status = (
+                battery.get("status")
+                if battery is not None
+                else "unknown"
+            )
 
-            current_status = get_battery_status(entity_id)
+            if current_status in ("warning", "critical"):
+                synchronized_statuses[entity_id] = current_status
 
-            if current_status is not None:
-                active_statuses[entity_id] = current_status
-
-            elif state.state in ("unknown", "unavailable"):
-                previous_status = previous_statuses.get(entity_id)
-
-                if previous_status is not None:
-                    active_statuses[entity_id] = previous_status
-
-        await save_state()
-
-        return area_entities
-
-    monitored_entities = await synchronize_startup()
-
-    async def async_state_changed(event: Event):
-        """React to battery state changes."""
-
-        entity_id = event.data.get("entity_id")
-
-        battery_entities = await get_battery_entities(
-            hass,
-            entry,
-        )
-
-        if entity_id not in battery_entities:
-            return
-
-        current_status = get_battery_status(entity_id)
-        previous_status = active_statuses.get(entity_id)
-
-        # Ignore unknown or unavailable states.
-        if current_status is None:
-            state = hass.states.get(entity_id)
-
-            if state is None or state.state in (
-                "unknown",
-                "unavailable",
+            elif (
+                current_status in ("unknown", "unavailable")
+                and previous_status in ("warning", "critical")
             ):
-                return
+                synchronized_statuses[entity_id] = previous_status
 
-            # Battery has recovered.
-            if previous_status is not None:
-                active_statuses.pop(entity_id, None)
-                await save_state()
+        if monitor_availability:
+            # Current offline conditions are initialized silently at startup.
+            for target_key in offline_targets:
+                synchronized_statuses[target_key] = "offline"
 
-            return
+            # Preserve previously stored offline states while device/entity
+            # state information is still incomplete during startup.
+            for target_key, previous_status in previous_statuses.items():
+                if previous_status != "offline" or target_key in offline_targets:
+                    continue
 
-        # No change in notification status.
-        if current_status == previous_status:
-            return
+                if target_key.startswith("device:"):
+                    device_id = target_key.removeprefix("device:")
 
-        # Save before sending to prevent duplicate messages
-        # after a restart.
-        active_statuses[entity_id] = current_status
+                    if (
+                        device_id in monitored_devices
+                        and not device_state_complete.get(device_id, False)
+                    ):
+                        synchronized_statuses[target_key] = "offline"
+
+                elif target_key.startswith("entity:"):
+                    entity_id = target_key.removeprefix("entity:")
+                    battery = batteries_by_id.get(entity_id)
+
+                    if (
+                        battery is not None
+                        and battery.get("device_id") is None
+                        and battery.get("status") in ("unknown", "unavailable")
+                    ):
+                        synchronized_statuses[target_key] = "offline"
+
+        active_statuses.clear()
+        active_statuses.update(synchronized_statuses)
+
         await save_state()
 
-        await send_notification(entity_id, current_status)
+    async def process_status_changes():
+        """Process coordinator data and send only actual status transitions."""
 
-    unsub_state = async_track_state_change_event(
-        hass,
-        monitored_entities,
-        async_state_changed,
-    )
+        async with processing_lock:
+            data = coordinator.data
+            batteries_by_id = get_battery_details(data)
+            batteries_by_device = get_batteries_by_device(batteries_by_id)
 
-    async def async_registry_changed(event: Event):
-        """Refresh monitored entities after registry changes."""
+            monitored_batteries = data.get("battery_entities", set())
+            monitored_devices = data.get("monitored_device_ids", set())
+            device_state_complete = data.get("device_state_complete", {})
 
-        nonlocal unsub_state, monitored_entities
+            settings = get_settings()
+            monitor_availability = settings.get(
+                CONF_MONITOR_AVAILABILITY,
+                True,
+            )
 
-        new_entities = await synchronize_startup()
+            offline_targets = (
+                get_offline_targets(
+                    data,
+                    batteries_by_id,
+                    batteries_by_device,
+                )
+                if monitor_availability
+                else {}
+            )
 
-        if new_entities == monitored_entities:
-            return
+            current_statuses = {}
 
-        unsub_state()
-        monitored_entities = new_entities
+            # Battery warnings and critical states come directly from the
+            # coordinator's single calculation.
+            for entity_id in monitored_batteries:
+                battery = batteries_by_id.get(entity_id)
 
-        unsub_state = async_track_state_change_event(
-            hass,
-            monitored_entities,
-            async_state_changed,
-        )
+                if battery is None:
+                    continue
 
-    unsub_entity_registry = hass.bus.async_listen(
-        "entity_registry_updated",
-        async_registry_changed,
-    )
+                status = battery.get("status")
 
-    unsub_device_registry = hass.bus.async_listen(
-        "device_registry_updated",
-        async_registry_changed,
+                if status in ("warning", "critical"):
+                    current_statuses[entity_id] = status
+
+            # Offline targets are already grouped by device by the coordinator.
+            for target_key in offline_targets:
+                current_statuses[target_key] = "offline"
+
+            # Discard statuses whose entities/devices are no longer monitored.
+            for key in list(active_statuses):
+                if key.startswith("device:"):
+                    device_id = key.removeprefix("device:")
+
+                    if (
+                        not monitor_availability
+                        or device_id not in monitored_devices
+                    ):
+                        active_statuses.pop(key, None)
+
+                elif key.startswith("entity:"):
+                    entity_id = key.removeprefix("entity:")
+                    battery = batteries_by_id.get(entity_id)
+
+                    if (
+                        not monitor_availability
+                        or battery is None
+                        or battery.get("device_id") is not None
+                    ):
+                        active_statuses.pop(key, None)
+
+                elif key not in monitored_batteries:
+                    active_statuses.pop(key, None)
+
+            notifications_to_send = []
+
+            # Detect recovery for previous states that are no longer active.
+            for key, previous_status in list(active_statuses.items()):
+                if key in current_statuses:
+                    continue
+
+                if key.startswith("device:"):
+                    device_id = key.removeprefix("device:")
+
+                    if device_state_complete.get(device_id, False):
+                        active_statuses.pop(key, None)
+
+                        battery = batteries_by_device.get(device_id)
+                        name = (
+                            battery["name"]
+                            if battery is not None
+                            else device_id
+                        )
+
+                        notifications_to_send.append((
+                            name,
+                            "recovery",
+                            None,
+                            None,
+                        ))
+
+                    continue
+
+                if key.startswith("entity:"):
+                    entity_id = key.removeprefix("entity:")
+                    battery = batteries_by_id.get(entity_id)
+
+                    if battery is None:
+                        active_statuses.pop(key, None)
+                        continue
+
+                    if battery.get("status") in ("ok", "warning", "critical"):
+                        active_statuses.pop(key, None)
+                        notifications_to_send.append((
+                            battery["name"],
+                            "recovery",
+                            None,
+                            None,
+                        ))
+
+                    continue
+
+                # A warning/critical battery status is retained while its
+                # integration reports unknown/unavailable or has no state.
+                battery = batteries_by_id.get(key)
+
+                if battery is None:
+                    active_statuses.pop(key, None)
+                    continue
+
+                if battery.get("status") == "ok":
+                    active_statuses.pop(key, None)
+                    notifications_to_send.append((
+                        battery["name"],
+                        "recovery",
+                        None,
+                        None,
+                    ))
+
+            # Add new states and handle warning/critical severity changes.
+            for key, current_status in current_statuses.items():
+                previous_status = active_statuses.get(key)
+
+                if previous_status == current_status:
+                    continue
+
+                active_statuses[key] = current_status
+
+                if key.startswith("device:") or key.startswith("entity:"):
+                    target = offline_targets[key]
+                    name = target["name"]
+                    level = None
+                    unit = "%"
+
+                else:
+                    battery = batteries_by_id[key]
+                    name = battery["name"]
+                    level = battery.get("battery_level")
+                    unit = battery.get("unit") or "%"
+
+                notifications_to_send.append((
+                    name,
+                    current_status,
+                    level,
+                    unit,
+                ))
+
+            # Persist transitions before calling external notification services.
+            await save_state()
+
+            for name, status, level, unit in notifications_to_send:
+                await send_notification(
+                    name,
+                    status,
+                    level=level,
+                    unit=unit or "%",
+                )
+
+    await synchronize_startup()
+
+    def coordinator_updated():
+        """Schedule notification processing after coordinator updates."""
+
+        hass.async_create_task(process_status_changes())
+
+    unsubscribe_coordinator = coordinator.async_add_listener(
+        coordinator_updated
     )
 
     def unsubscribe():
-        """Stop notification listeners."""
+        """Stop listening for coordinator updates."""
 
-        unsub_state()
-        unsub_entity_registry()
-        unsub_device_registry()
+        unsubscribe_coordinator()
 
     return unsubscribe
