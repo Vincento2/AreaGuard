@@ -23,7 +23,7 @@ from .notifications import async_setup_notifications
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-CARD_VERSION = "1.3.1"
+CARD_VERSION = "1.3.2"
 STATIC_URL = f"/{DOMAIN}"
 STATIC_DIR = Path(__file__).parent / "www"
 CARD_URL = f"{STATIC_URL}/area-guard-card.js?v={CARD_VERSION}"

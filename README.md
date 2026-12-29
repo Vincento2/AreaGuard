@@ -101,7 +101,7 @@ The AreaGuard Compact Card is automatically provided and registered by the integ
 
 ## Development Status
 
-AreaGuard **v0.1.0** is the first stable release.
+AreaGuard **v0.1.1** is the latest stable release.
 
 The integration has been tested in a Home Assistant environment, including installation through HACS as a custom repository.
 
