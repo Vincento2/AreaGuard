@@ -80,6 +80,7 @@ class AreaGuardBaseSensor(SensorEntity):
             "area_guard_entry_id": self._entry.entry_id,
             "area_guard_area_id": area_id,
             "area_guard_area_name": area.name if area else None,
+            "area_guard_area_exists": is_central or area is not None,
             "area_guard_instance_name": self._entry.title,
             "area_guard_sensor_type": self._sensor_type,
             "area_guard_is_central": is_central,
@@ -109,6 +110,13 @@ class AreaGuardBaseSensor(SensorEntity):
             )
         )
 
+        self.async_on_remove(
+            self.hass.bus.async_listen(
+                "area_registry_updated",
+                self._async_registry_changed,
+            )
+        )
+
         await self.async_update()
         self.async_write_ha_state()
 
@@ -131,7 +139,7 @@ class AreaGuardBaseSensor(SensorEntity):
         )
 
     async def _async_registry_changed(self, event: Event):
-        """React to changes in the device or entity registry."""
+        """React to changes in the area, device or entity registry."""
 
         await self._refresh_entities()
         await self.async_update()

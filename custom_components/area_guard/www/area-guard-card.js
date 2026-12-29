@@ -1,5 +1,5 @@
 
-const CARD_VERSION = "1.3.1";
+const CARD_VERSION = "1.3.2";
 
 const CARD_TRANSLATIONS = {
   de: {
@@ -31,6 +31,10 @@ const CARD_TRANSLATIONS = {
     statusUnknown: "Unbekannt",
     batteryLevel: "Batteriestand",
     close: "Schließen",
+    configurationError: "Konfigurationsfehler",
+    areaNotFound: "Bereich nicht gefunden",
+    areaMissingDescription: "Der überwachte Home-Assistant-Bereich wurde gelöscht oder ist nicht mehr verfügbar.",
+    areaMissingHint: "Die Überwachung ist derzeit nicht möglich. Weise dieser AreaGuard-Instanz in den Integrationseinstellungen einen neuen Bereich zu oder entferne sie.",
   },
   en: {
     criticalBatteries: "Critical batteries",
@@ -61,6 +65,10 @@ const CARD_TRANSLATIONS = {
     statusUnknown: "Unknown",
     batteryLevel: "Battery level",
     close: "Close",
+    configurationError: "Configuration error",
+    areaNotFound: "Area not found",
+    areaMissingDescription: "The monitored Home Assistant area has been deleted or is no longer available.",
+    areaMissingHint: "Monitoring is currently unavailable. Assign a new area to this AreaGuard instance in the integration settings or remove the instance.",
   },
 };
 
@@ -566,6 +574,11 @@ class AreaGuardCard extends HTMLElement {
           --mdc-icon-size: 16px;
         }
 
+        ha-card {
+          padding: 18px;
+          overflow: hidden;
+        }
+
         .intro {
           display: flex;
           align-items: center;
@@ -646,6 +659,60 @@ class AreaGuardCard extends HTMLElement {
 
         .value-critical {
           color: var(--error-color);
+        }
+
+        .area-error-card {
+          border: 1px solid var(--error-color);
+        }
+
+        .area-error-header {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 18px;
+        }
+
+        .area-error-icon {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 46px;
+          height: 46px;
+          flex-shrink: 0;
+          border-radius: 14px;
+          background: var(--error-color);
+          color: white;
+        }
+
+        .area-error-icon ha-icon {
+          --mdc-icon-size: 27px;
+        }
+
+        .area-error-label {
+          color: var(--error-color);
+          font-size: 12px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.6px;
+          margin-bottom: 4px;
+        }
+
+        .area-error-title {
+          font-size: 19px;
+          font-weight: 600;
+        }
+
+        .area-error-description {
+          color: var(--primary-text-color);
+          font-size: 14px;
+          line-height: 1.5;
+          margin-bottom: 12px;
+        }
+
+        .area-error-hint {
+          color: var(--secondary-text-color);
+          font-size: 13px;
+          line-height: 1.5;
         }
 
         .details-dialog {
@@ -871,6 +938,36 @@ class AreaGuardCard extends HTMLElement {
     });
   }
 
+  _renderAreaError(instanceName) {
+    return `
+      <ha-card class="area-error-card">
+        <div class="area-error-header">
+          <div class="area-error-icon">
+            <ha-icon icon="mdi:alert-circle-outline"></ha-icon>
+          </div>
+
+          <div>
+            <div class="area-error-label">
+              ${translate(this._hass, "configurationError")}
+            </div>
+
+            <div class="area-error-title">
+              ${translate(this._hass, "areaNotFound")}
+            </div>
+          </div>
+        </div>
+
+        <div class="area-error-description">
+          ${translate(this._hass, "areaMissingDescription")}
+        </div>
+
+        <div class="area-error-hint">
+          ${translate(this._hass, "areaMissingHint")}
+        </div>
+      </ha-card>
+    `;
+  }
+
   _render() {
     if (!this.shadowRoot || !this._config || !this._hass) {
       return;
@@ -880,13 +977,43 @@ class AreaGuardCard extends HTMLElement {
 
     const sensors = this._getAreaGuardSensors();
 
-    const count = this._getSensorValue(sensors.battery_count);
-    const warnings = this._getSensorValue(sensors.battery_warnings);
-    const critical = this._getSensorValue(sensors.battery_critical);
-
     const batteryCountEntity = sensors.battery_count
       ? this._hass.states[sensors.battery_count]
       : null;
+
+    const instanceEntity = Object.values(this._hass.states).find(
+      (entity) =>
+        entity.attributes?.area_guard_entry_id === this._getEntryId()
+    );
+
+    const metadataEntity = batteryCountEntity || instanceEntity;
+    const metadata = metadataEntity?.attributes || {};
+
+    const instanceName =
+      metadata.area_guard_instance_name || "AreaGuard";
+
+    const isCentral = metadata.area_guard_is_central === true;
+    const areaId = metadata.area_guard_area_id;
+    const areaName = metadata.area_guard_area_name;
+
+    // Central-Instanzen benötigen keinen Bereich.
+    // Bei normalen Instanzen bedeutet eine fehlende Bereichs-ID
+    // oder ein fehlender Bereichsname einen Konfigurationsfehler.
+    const areaMissing =
+      !isCentral &&
+      (!areaId || !areaName);
+
+    const cardRoot = this.shadowRoot.querySelector(".card-root");
+
+    if (areaMissing) {
+      this._closeDialog();
+      cardRoot.innerHTML = this._renderAreaError(instanceName);
+      return;
+    }
+
+    const count = this._getSensorValue(sensors.battery_count);
+    const warnings = this._getSensorValue(sensors.battery_warnings);
+    const critical = this._getSensorValue(sensors.battery_critical);
 
     const batteryDevices = Array.isArray(
       batteryCountEntity?.attributes?.area_guard_batteries
@@ -925,16 +1052,6 @@ class AreaGuardCard extends HTMLElement {
       offlineBatteries,
       offlineDevices
     );
-
-    const instanceEntity = Object.values(this._hass.states).find(
-      (entity) =>
-        entity.attributes?.area_guard_entry_id === this._getEntryId()
-    );
-
-    const instanceName =
-      instanceEntity?.attributes?.area_guard_instance_name || "AreaGuard";
-
-    const cardRoot = this.shadowRoot.querySelector(".card-root");
 
     // Die Compact Card außerhalb des Dialogs bleibt unverändert.
     cardRoot.innerHTML = `
