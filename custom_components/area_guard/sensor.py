@@ -7,8 +7,10 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import (
+    DOMAIN,
     CONF_AREA_ID,
     CONF_IS_CENTRAL,
     CONF_MONITOR_AVAILABILITY,
@@ -63,6 +65,45 @@ class AreaGuardBaseSensor(SensorEntity):
         self._area_sensor_entities = []
         self._unsub_state_listener = None
         self._battery_details = []
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Group all sensors of this AreaGuard entry into one device."""
+
+        settings = get_entry_settings(self._entry)
+
+        device_info = {
+            "identifiers": {
+                (DOMAIN, self._entry.entry_id),
+            },
+            "name": f"AreaGuard – {self._entry.title}",
+            "manufacturer": "AreaGuard",
+            "model": "Area Monitoring",
+        }
+
+        area_registry = ar.async_get(self.hass)
+
+        if settings.get(CONF_IS_CENTRAL, False):
+            area = next(
+                (
+                    area
+                    for area in area_registry.areas.values()
+                    if area.name.casefold() == "zentral"
+                ),
+                None,
+            )
+        else:
+            area_id = settings.get(CONF_AREA_ID)
+            area = (
+                area_registry.async_get_area(area_id)
+                if area_id
+                else None
+            )
+
+        if area:
+            device_info["suggested_area"] = area.name
+
+        return DeviceInfo(**device_info)
 
     @property
     def extra_state_attributes(self):
@@ -189,6 +230,7 @@ class AreaGuardBatteryCountSensor(AreaGuardBaseSensor):
 
         entity_registry = er.async_get(self.hass)
         device_registry = dr.async_get(self.hass)
+        area_registry = ar.async_get(self.hass)
 
         battery_details = []
 
@@ -220,6 +262,20 @@ class AreaGuardBatteryCountSensor(AreaGuardBaseSensor):
             )
 
             name = device_name or entity_name
+
+            # Individuelle Sensor-Zuordnung hat Vorrang.
+            # Ohne individuelle Zuordnung wird der Gerätebereich verwendet.
+            area_id = (
+                entity_entry.area_id
+                if entity_entry and entity_entry.area_id
+                else (device.area_id if device else None)
+            )
+
+            area = (
+                area_registry.async_get_area(area_id)
+                if area_id
+                else None
+            )
 
             try:
                 battery_level = float(state.state)
@@ -255,6 +311,8 @@ class AreaGuardBatteryCountSensor(AreaGuardBaseSensor):
                     if entity_entry
                     else None
                 ),
+                "area_id": area_id,
+                "area_name": area.name if area else None,
                 "battery_level": battery_level,
                 "unit": state.attributes.get(
                     "unit_of_measurement",
@@ -337,7 +395,6 @@ class AreaGuardOfflineDeviceSensor(AreaGuardBaseSensor):
 
     _attr_has_entity_name = True
     _attr_translation_key = "offline_devices"
-    _attr_icon = "mdi:access-point-off"
     _sensor_type = "offline_devices"
 
     def __init__(self, entry):

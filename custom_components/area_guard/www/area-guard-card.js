@@ -1,5 +1,5 @@
 
-const CARD_VERSION = "1.3.2";
+const CARD_VERSION = "1.3.3";
 
 const CARD_TRANSLATIONS = {
   de: {
@@ -15,6 +15,7 @@ const CARD_TRANSLATIONS = {
     warnings: "Warnungen",
     critical: "Kritisch",
     unknownArea: "Unbekannter Bereich",
+    noArea: "Ohne Bereich",
     selectInstance: "Wähle eine AreaGuard-Instanz aus.",
     sensorsDetectedAutomatically: "Die zugehörigen Sensoren werden automatisch erkannt.",
     noInstances: "Es wurden keine aktiven AreaGuard-Instanzen gefunden.",
@@ -49,6 +50,7 @@ const CARD_TRANSLATIONS = {
     warnings: "Warnings",
     critical: "Critical",
     unknownArea: "Unknown area",
+    noArea: "No area",
     selectInstance: "Select an AreaGuard instance.",
     sensorsDetectedAutomatically: "The associated sensors are detected automatically.",
     noInstances: "No active AreaGuard instances were found.",
@@ -268,34 +270,26 @@ class AreaGuardCard extends HTMLElement {
     return statusMap[status] || statusMap.unknown;
   }
 
-  _renderBatteryDevices(devices) {
-    if (!devices.length) {
-      return `
-        <div class="devices-empty">
-          ${translate(this._hass, "noBatteryDevices")}
-        </div>
-      `;
+  _getSortableBatteryLevel(device) {
+    if (
+      device.battery_level === null ||
+      device.battery_level === undefined ||
+      device.battery_level === "" ||
+      device.status === "unavailable" ||
+      device.status === "unknown"
+    ) {
+      return null;
     }
 
-    const getSortableBatteryLevel = (device) => {
-      if (
-        device.battery_level === null ||
-        device.battery_level === undefined ||
-        device.battery_level === "" ||
-        device.status === "unavailable" ||
-        device.status === "unknown"
-      ) {
-        return null;
-      }
+    const level = Number(device.battery_level);
 
-      const level = Number(device.battery_level);
+    return Number.isFinite(level) ? level : null;
+  }
 
-      return Number.isFinite(level) ? level : null;
-    };
-
-    const sortedDevices = [...devices].sort((a, b) => {
-      const levelA = getSortableBatteryLevel(a);
-      const levelB = getSortableBatteryLevel(b);
+  _sortBatteryDevices(devices) {
+    return [...devices].sort((a, b) => {
+      const levelA = this._getSortableBatteryLevel(a);
+      const levelB = this._getSortableBatteryLevel(b);
 
       if (levelA === null && levelB === null) {
         return 0;
@@ -311,45 +305,109 @@ class AreaGuardCard extends HTMLElement {
 
       return levelA - levelB;
     });
+  }
 
-    return sortedDevices.map((device) => {
-      const name = this._escapeHtml(
-        device.name ||
-        device.entity_name ||
-        device.entity_id ||
-        translate(this._hass, "unknownDevice")
-      );
+  _renderBatteryDevice(device) {
+    const name = this._escapeHtml(
+      device.name ||
+      device.entity_name ||
+      device.entity_id ||
+      translate(this._hass, "unknownDevice")
+    );
 
-      const entityId = this._escapeHtml(device.entity_id || "");
-      const status = this._getBatteryDeviceStatus(device.status);
+    const entityId = this._escapeHtml(device.entity_id || "");
+    const status = this._getBatteryDeviceStatus(device.status);
 
-      const hasBatteryLevel =
-        device.battery_level !== null &&
-        device.battery_level !== undefined &&
-        device.battery_level !== "" &&
-        device.status !== "unavailable" &&
-        device.status !== "unknown";
+    const hasBatteryLevel =
+      device.battery_level !== null &&
+      device.battery_level !== undefined &&
+      device.battery_level !== "" &&
+      device.status !== "unavailable" &&
+      device.status !== "unknown";
 
-      const batteryLevel = hasBatteryLevel
-        ? `${this._escapeHtml(device.battery_level)}${this._escapeHtml(device.unit || "%")}`
-        : "—";
+    const batteryLevel = hasBatteryLevel
+      ? `${this._escapeHtml(device.battery_level)}${this._escapeHtml(device.unit || "%")}`
+      : "—";
 
-      return `
-        <div class="device-row">
-          <div class="device-info">
-            <div class="device-name">${name}</div>
-            <div class="device-entity">${entityId}</div>
-          </div>
+    return `
+      <div class="device-row">
+        <div class="device-info">
+          <div class="device-name">${name}</div>
+          <div class="device-entity">${entityId}</div>
+        </div>
 
-          <div class="device-right">
-            <div class="device-level">${batteryLevel}</div>
-            <div class="device-status ${status.className}">
-              ${status.label}
-            </div>
+        <div class="device-right">
+          <div class="device-level">${batteryLevel}</div>
+          <div class="device-status ${status.className}">
+            ${status.label}
           </div>
         </div>
+      </div>
+    `;
+  }
+
+  _renderBatteryDevices(devices, isCentral = false) {
+    if (!devices.length) {
+      return `
+        <div class="devices-empty">
+          ${translate(this._hass, "noBatteryDevices")}
+        </div>
       `;
-    }).join("");
+    }
+
+    // Normale Raum-Instanzen behalten ihre bisherige Darstellung.
+    if (!isCentral) {
+      return this._sortBatteryDevices(devices)
+        .map((device) => this._renderBatteryDevice(device))
+        .join("");
+    }
+
+    // Central: Geräte nach ihrem tatsächlichen HA-Bereich gruppieren.
+    const groups = new Map();
+
+    devices.forEach((device) => {
+      const areaId = device.area_id || null;
+      const areaName = device.area_name || null;
+
+      const groupKey = areaId || "__no_area__";
+      const groupName = areaName || translate(this._hass, "noArea");
+
+      if (!groups.has(groupKey)) {
+        groups.set(groupKey, {
+          name: groupName,
+          devices: [],
+        });
+      }
+
+      groups.get(groupKey).devices.push(device);
+    });
+
+    const sortedGroups = [...groups.entries()].sort((a, b) => {
+      if (a[0] === "__no_area__") {
+        return 1;
+      }
+
+      if (b[0] === "__no_area__") {
+        return -1;
+      }
+
+      return a[1].name.localeCompare(
+        b[1].name,
+        this._hass?.locale?.language || "en"
+      );
+    });
+
+    return sortedGroups.map(([, group]) => `
+      <div class="device-area-group">
+        <div class="device-area-heading">
+          ${this._escapeHtml(group.name)}
+        </div>
+
+        ${this._sortBatteryDevices(group.devices)
+          .map((device) => this._renderBatteryDevice(device))
+          .join("")}
+      </div>
+    `).join("");
   }
 
   _getStatus(warnings, critical, offlineBatteries, offlineDevices) {
@@ -474,7 +532,8 @@ class AreaGuardCard extends HTMLElement {
     ok,
     warnings,
     critical,
-    batteryDevices
+    batteryDevices,
+    isCentral
   ) {
     return `
       ${this._renderDialogSummary(
@@ -491,7 +550,7 @@ class AreaGuardCard extends HTMLElement {
           ${translate(this._hass, "devicesHeading")}
         </div>
 
-        ${this._renderBatteryDevices(batteryDevices)}
+        ${this._renderBatteryDevices(batteryDevices, isCentral)}
       </div>
     `;
   }
@@ -803,6 +862,19 @@ class AreaGuardCard extends HTMLElement {
           margin-bottom: 4px;
           font-size: 16px;
           font-weight: 600;
+        }
+
+        .device-area-group {
+          margin-top: 18px;
+        }
+
+        .device-area-heading {
+          padding: 0 0 9px;
+          margin-bottom: 2px;
+          border-bottom: 1px solid var(--divider-color);
+          color: var(--primary-text-color);
+          font-size: 14px;
+          font-weight: 700;
         }
 
         .device-row {
@@ -1145,7 +1217,8 @@ class AreaGuardCard extends HTMLElement {
         ok,
         warnings,
         critical,
-        batteryDevices
+        batteryDevices,
+        isCentral
       );
 
     if (this._dialogOpen && !dialog.open) {
