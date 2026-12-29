@@ -1,9 +1,19 @@
-
 # AreaGuard
 
 **A Home Assistant integration for monitoring batteries and device availability by area or centrally.**
 
 AreaGuard helps you keep track of the status of devices in Home Assistant. It automatically discovers battery sensors and combines relevant information in a clear overview. Monitor individual Home Assistant areas independently or use Central Monitoring to keep track of battery devices across your entire Home Assistant installation.
+
+![AreaGuard Compact Card](images/compactcard.png)
+
+## Table of Contents
+
+- [Features](#features)
+- [Configuration](#configuration)
+- [Notification Logic](#notification-logic)
+- [Installation](#installation)
+- [Development Status](#development-status)
+- [Feedback and Support](#feedback-and-support)
 
 ## Features
 
@@ -67,6 +77,28 @@ A notification is only triggered when a device enters a new warning state. Furth
 
 When the battery level recovers, the warning state is reset. If the battery level drops again, a new notification can be triggered.
 
+## Installation
+
+AreaGuard is available through HACS as a custom repository.
+
+### Install via HACS
+
+1. Open HACS in Home Assistant.
+2. Open the three-dot menu.
+3. Select **Custom repositories**.
+4. Add the following repository URL:
+
+   `https://github.com/Vincento2/AreaGuard`
+
+5. Select **Integration** as the category.
+6. Click **Add**.
+7. Search for AreaGuard and install it.
+8. Restart Home Assistant and add AreaGuard through the integration setup.
+
+**Note:** Official inclusion in the HACS default repository list is still pending.
+
+The AreaGuard Compact Card is automatically provided and registered by the integration. No separate installation of the JavaScript file or manual dashboard resource registration is required.
+
 ## Development Status
 
 AreaGuard **v0.1.0** is the first stable release.
@@ -97,28 +129,6 @@ Both Home Assistant (Hassfest) and HACS validation checks pass successfully.
 - Automatic delivery and registration of the Compact Card
 - German and English interface translations
 - Replacement of a deprecated device registry lookup to improve future Home Assistant compatibility
-
-## Installation
-
-AreaGuard is available through HACS as a custom repository.
-
-### Install via HACS
-
-1. Open HACS in Home Assistant.
-2. Open the three-dot menu.
-3. Select **Custom repositories**.
-4. Add the following repository URL:
-
-   `https://github.com/Vincento2/AreaGuard`
-
-5. Select **Integration** as the category.
-6. Click **Add**.
-7. Search for AreaGuard and install it.
-8. Restart Home Assistant and add AreaGuard through the integration setup.
-
-**Note:** Official inclusion in the HACS default repository list is still pending.
-
-The AreaGuard Compact Card is automatically provided and registered by the integration. No separate installation of the JavaScript file or manual dashboard resource registration is required.
 
 ## Feedback and Support
 
