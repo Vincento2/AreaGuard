@@ -15,17 +15,9 @@ from .helpers import get_entry_settings
 
 
 async def get_area_sensor_entities(hass: HomeAssistant, entry):
-    """Ermittelt alle Entitäten eines bestimmten Bereichs."""
+    """Ermittelt alle überwachten Entitäten eines Bereichs oder zentral."""
 
     settings = get_entry_settings(entry)
-
-    if settings.get(CONF_IS_CENTRAL, False):
-        return [
-            entity.entity_id
-            for entity in er.async_get(hass).entities.values()
-        ]
-
-    area_id = settings[CONF_AREA_ID]
 
     device_registry = dr.async_get(hass)
     entity_registry = er.async_get(hass)
@@ -33,6 +25,14 @@ async def get_area_sensor_entities(hass: HomeAssistant, entry):
     area_entities = []
 
     for entity in entity_registry.entities.values():
+
+        # Home Assistant Companion App vollständig ausschließen
+        if entity.platform == "mobile_app":
+            continue
+
+        if settings.get(CONF_IS_CENTRAL, False):
+            area_entities.append(entity.entity_id)
+            continue
 
         entity_area_id = entity.area_id
 
@@ -42,7 +42,7 @@ async def get_area_sensor_entities(hass: HomeAssistant, entry):
             if device is not None:
                 entity_area_id = device.area_id
 
-        if entity_area_id == area_id:
+        if entity_area_id == settings[CONF_AREA_ID]:
             area_entities.append(entity.entity_id)
 
     return area_entities

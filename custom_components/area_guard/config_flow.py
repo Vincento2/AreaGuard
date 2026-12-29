@@ -183,9 +183,12 @@ class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 default=DEFAULT_NOTIFICATIONS_ENABLED,
             ): selector.BooleanSelector(),
 
-            vol.Optional(
+            data_entry_flow.Required(
                 CONF_NOTIFICATION_SERVICE,
-                default="",
+                visible={
+                    "field": CONF_NOTIFICATIONS_ENABLED,
+                    "value": True,
+                },
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=notification_services,
@@ -365,12 +368,12 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
                 ),
             ): selector.BooleanSelector(),
 
-            vol.Optional(
+            data_entry_flow.Required(
                 CONF_NOTIFICATION_SERVICE,
-                default=current_settings.get(
-                    CONF_NOTIFICATION_SERVICE,
-                    "",
-                ),
+                visible={
+                    "field": CONF_NOTIFICATIONS_ENABLED,
+                    "value": True,
+                },
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=notification_services,
