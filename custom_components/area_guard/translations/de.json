@@ -55,6 +55,9 @@
           "notify_recovery": "Meldungen bei wieder erreichbaren Geräten und normalem Batteriestand"
         }
       }
+    },
+    "error": {
+      "invalid_thresholds": "Der kritische Batteriewert muss kleiner als der Warnwert sein."
     }
   },
   "options": {
@@ -103,6 +106,9 @@
       "test_notification_sent": "Testbenachrichtigung wurde gesendet.",
       "no_notification_service": "Bitte wähle zuerst einen Benachrichtigungsdienst aus.",
       "notifications_disabled": "Bitte aktiviere zuerst die Benachrichtigungen."
+    },
+    "error": {
+      "invalid_thresholds": "Der kritische Batteriewert muss kleiner als der Warnwert sein."
     }
   },
   "entity": {

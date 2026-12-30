@@ -55,6 +55,9 @@
           "notify_recovery": "Notifications when devices recover or battery levels return to normal"
         }
       }
+    },
+    "error": {
+      "invalid_thresholds": "The critical battery threshold must be lower than the warning threshold."
     }
   },
   "options": {
@@ -103,6 +106,9 @@
       "test_notification_sent": "Test notification sent successfully.",
       "no_notification_service": "Please select a notification service first.",
       "notifications_disabled": "Please enable notifications first."
+    },
+    "error": {
+      "invalid_thresholds": "The critical battery threshold must be lower than the warning threshold."
     }
   },
   "entity": {

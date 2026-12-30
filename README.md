@@ -127,9 +127,16 @@ The AreaGuard Compact Card is automatically provided and registered by the integ
 
 ## Development Status
 
-AreaGuard **v0.1.2** is the latest stable release.
+AreaGuard **v0.1.3** is the latest stable release.
 
-This release focuses on performance, reliability, and internal improvements.
+This release contains bug fixes for notification reliability, configuration validation, and Home Assistant compatibility.
+
+### v0.1.3 Fixes
+
+- Corrected notification queue handling for device and battery recovery events.
+- Failed notification deliveries restore the previous status and can be retried on a later coordinator update.
+- Enforced that the critical battery threshold must be lower than the warning threshold during setup and option changes.
+- Replaced a deprecated Home Assistant device registry lookup.
 
 ### Implemented Features
 

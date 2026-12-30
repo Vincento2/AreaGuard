@@ -113,9 +113,14 @@ class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_battery(self, user_input=None):
         """Configure battery thresholds and availability monitoring."""
 
+        errors = {}
+
         if user_input is not None:
-            self._battery_settings = user_input
-            return await self.async_step_notifications()
+            if user_input[CONF_BATTERY_CRITICAL] >= user_input[CONF_BATTERY_WARNING]:
+                errors["base"] = "invalid_thresholds"
+            else:
+                self._battery_settings = user_input
+                return await self.async_step_notifications()
 
         data_schema = vol.Schema({
             vol.Required(
@@ -153,6 +158,7 @@ class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="battery",
             data_schema=data_schema,
+            errors=errors,
         )
 
     async def async_step_notifications(self, user_input=None):
@@ -254,19 +260,24 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
 
         is_central = current_settings.get(CONF_IS_CENTRAL, False)
 
-        if user_input is not None:
-            self.hass.config_entries.async_update_entry(
-                self.config_entry,
-                title=user_input[CONF_NAME],
-            )
+        errors = {}
 
-            return self.async_create_entry(
-                title="",
-                data={
-                    **self.config_entry.options,
-                    **user_input,
-                },
-            )
+        if user_input is not None:
+            if user_input[CONF_BATTERY_CRITICAL] >= user_input[CONF_BATTERY_WARNING]:
+                errors["base"] = "invalid_thresholds"
+            else:
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry,
+                    title=user_input[CONF_NAME],
+                )
+
+                return self.async_create_entry(
+                    title="",
+                    data={
+                        **self.config_entry.options,
+                        **user_input,
+                    },
+                )
 
         schema = {
             vol.Required(
@@ -326,6 +337,7 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="general",
             data_schema=vol.Schema(schema),
+            errors=errors,
         )
 
     async def async_step_notifications(self, user_input=None):
@@ -442,14 +454,14 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
 
         if user_input is not None:
 
-            if not notification_service:
-                return self.async_abort(
-                    reason="no_notification_service"
-                )
-
             if not notifications_enabled:
                 return self.async_abort(
                     reason="notifications_disabled"
+                )
+
+            if not notification_service:
+                return self.async_abort(
+                    reason="no_notification_service"
                 )
 
             domain, service = notification_service.split(".", 1)

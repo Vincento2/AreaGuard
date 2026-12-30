@@ -1,6 +1,7 @@
 """AreaGuard notification handling."""
 
 import asyncio
+import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -24,6 +25,9 @@ from .const import (
 from .helpers import get_entry_settings
 from .coordinator import AreaGuardCoordinator
 from .translation_helper import async_get_translation
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_notifications(
@@ -417,6 +421,8 @@ async def async_setup_notifications(
                         )
 
                         notifications_to_send.append((
+                            key,
+                            previous_status,
                             name,
                             "recovery",
                             None,
@@ -436,6 +442,8 @@ async def async_setup_notifications(
                     if battery.get("status") in ("ok", "warning", "critical"):
                         active_statuses.pop(key, None)
                         notifications_to_send.append((
+                            key,
+                            previous_status,
                             battery["name"],
                             "recovery",
                             None,
@@ -455,6 +463,8 @@ async def async_setup_notifications(
                 if battery.get("status") == "ok":
                     active_statuses.pop(key, None)
                     notifications_to_send.append((
+                        key,
+                        previous_status,
                         battery["name"],
                         "battery_recovery",
                         battery.get("battery_level"),
