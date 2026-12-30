@@ -85,7 +85,11 @@ class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             area_registry = ar.async_get(self.hass)
             area = area_registry.async_get_area(self._area_id)
             suggested_name = (
-                f"AreaGuard - {area.name}"
+                await async_get_translation(
+                    self.hass,
+                    "area_instance_name",
+                    placeholders={"area": area.name},
+                )
                 if area
                 else "AreaGuard"
             )

@@ -14,7 +14,8 @@
     "notification_battery_recovery_title": "AreaGuard – Battery level back to normal",
     "notification_battery_recovery_message": "The battery level of {name} is back in the normal range ({level} {unit}).",
     "missing_area_notification_title": "AreaGuard – Configuration error",
-    "missing_area_notification_message": "The Home Assistant area monitored by AreaGuard has been deleted or is no longer available.\n\nThis AreaGuard instance can no longer monitor that area. Assign a new area to the instance or remove it."
+    "missing_area_notification_message": "The Home Assistant area monitored by AreaGuard has been deleted or is no longer available.\n\nThis AreaGuard instance can no longer monitor that area. Assign a new area to the instance or remove it.",
+    "area_instance_name": "AreaGuard – {area}"
   },
   "config": {
     "step": {

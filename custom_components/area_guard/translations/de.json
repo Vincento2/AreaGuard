@@ -14,7 +14,8 @@
     "notification_battery_recovery_title": "AreaGuard – Batteriestand wieder normal",
     "notification_battery_recovery_message": "Der Batteriestand von {name} liegt wieder im normalen Bereich ({level} {unit}).",
     "missing_area_notification_title": "AreaGuard – Konfigurationsfehler",
-    "missing_area_notification_message": "Der von AreaGuard überwachte Home-Assistant-Bereich wurde gelöscht oder ist nicht mehr verfügbar.\n\nDie AreaGuard-Instanz kann diesen Bereich nicht mehr überwachen. Bitte weise der Instanz einen neuen Bereich zu oder entferne sie."
+    "missing_area_notification_message": "Der von AreaGuard überwachte Home-Assistant-Bereich wurde gelöscht oder ist nicht mehr verfügbar.\n\nDie AreaGuard-Instanz kann diesen Bereich nicht mehr überwachen. Bitte weise der Instanz einen neuen Bereich zu oder entferne sie.",
+    "area_instance_name": "AreaGuard – {area}"
   },
   "config": {
     "step": {

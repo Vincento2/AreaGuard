@@ -28,6 +28,8 @@ AreaGuard helps you keep track of the status of devices in Home Assistant. It au
 - **Flexible Notifications:** Configure battery warning, critical battery, offline, and recovery notifications independently.
 - **Localized Notifications:** Notification titles and messages are available in German and English and follow the Home Assistant system language.
 - **Duplicate Prevention:** Notifications are only sent when a monitored entity or device enters a new status.
+- **Notification Retry:** Failed notification deliveries are not marked as completed and can be retried on a later coordinator update.
+- **Accurate Card Statistics:** Only battery sensors with a valid normal (`ok`) status are counted as healthy; unknown and unavailable sensors are excluded.
 - **Persistent Status:** Active warning and offline states are preserved across Home Assistant restarts to prevent duplicate notifications.
 - **Test Notifications:** Allows you to verify the selected notification service and provides clear feedback when notifications are disabled or no service is configured.
 - **Event-Driven Updates:** Uses a shared data coordinator to process relevant state and registry changes without periodic polling.

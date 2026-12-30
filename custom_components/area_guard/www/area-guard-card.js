@@ -1,4 +1,4 @@
-const CARD_VERSION = "1.3.5";
+const CARD_VERSION = "1.3.6";
 
 const CARD_TRANSLATIONS = {
   de: {
@@ -1098,16 +1098,10 @@ class AreaGuardCard extends HTMLElement {
 
     let ok = null;
 
-    if (
-      count !== null &&
-      warnings !== null &&
-      critical !== null &&
-      offlineBatteries !== null
-    ) {
-      ok = Math.max(
-        0,
-        count - warnings - critical - offlineBatteries
-      );
+    if (count !== null && Array.isArray(batteryDevices)) {
+      ok = batteryDevices.filter(
+        (device) => device.status === "ok"
+      ).length;
     }
 
     const status = this._getStatus(
@@ -1376,6 +1370,7 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "area-guard-card",
   name: "AreaGuard Compact Card",
+  description: "Compact battery overview for AreaGuard.",
   preview: true,
 });
 

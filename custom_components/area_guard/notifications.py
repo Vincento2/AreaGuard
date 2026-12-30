@@ -483,22 +483,44 @@ async def async_setup_notifications(
                     unit = battery.get("unit") or "%"
 
                 notifications_to_send.append((
+                    key,
+                    previous_status,
                     name,
                     current_status,
                     level,
                     unit,
                 ))
 
-            # Persist transitions before calling external notification services.
-            await save_state()
+            # Only keep a transition as completed if notification delivery
+            # succeeds. Failed deliveries are retried on a later update.
+            for (
+                key,
+                previous_status,
+                name,
+                status,
+                level,
+                unit,
+            ) in notifications_to_send:
+                try:
+                    await send_notification(
+                        name,
+                        status,
+                        level=level,
+                        unit=unit or "%",
+                    )
+                except Exception:
+                    _LOGGER.exception(
+                        "Failed to send %s notification for %s",
+                        status,
+                        name,
+                    )
 
-            for name, status, level, unit in notifications_to_send:
-                await send_notification(
-                    name,
-                    status,
-                    level=level,
-                    unit=unit or "%",
-                )
+                    if previous_status is None:
+                        active_statuses.pop(key, None)
+                    else:
+                        active_statuses[key] = previous_status
+
+            await save_state()
 
     await synchronize_startup()
 
