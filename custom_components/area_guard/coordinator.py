@@ -1,4 +1,3 @@
-
 """Shared event-driven data coordinator for AreaGuard."""
 
 import logging
@@ -266,7 +265,7 @@ class AreaGuardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         critical_entities = set()
         offline_battery_entities = set()
         offline_devices = set()
-        device_state_complete = {}
+        device_recovery_ready = {}
         battery_details = []
 
         for entity_id, entity in self._battery_entities.items():
@@ -366,22 +365,24 @@ class AreaGuardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "status": status,
             })
 
-        # Calculate device availability from the sibling entries cached above.
-        # An unavailable state is known; a missing or unknown state means the
-        # integration has not finished establishing that entity's state yet.
+        # Calculate device availability and recovery readiness from the
+        # sibling entities cached above.
         for device_id, device_entities in self._device_entities_by_id.items():
             states = [
                 self.hass.states.get(entity.entity_id)
                 for entity in device_entities
             ]
 
-            states_complete = bool(states) and all(
-                state is not None and state.state != "unknown"
+            # A device is ready for recovery as soon as at least one entity
+            # has a state other than unavailable.
+            # An unknown state therefore counts as a recovery signal.
+            device_recovery_ready[device_id] = bool(states) and any(
+                state is not None and state.state != "unavailable"
                 for state in states
             )
 
-            device_state_complete[device_id] = states_complete
-
+            # A device is considered offline only when all monitored sibling
+            # entities have an unavailable state.
             all_unavailable = bool(states) and all(
                 state is not None and state.state == "unavailable"
                 for state in states
@@ -414,7 +415,7 @@ class AreaGuardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "offline_device_count": len(offline_devices),
             "battery_details": battery_details,
             "monitored_device_ids": set(self._device_entities_by_id),
-            "device_state_complete": device_state_complete,
+            "device_recovery_ready": device_recovery_ready,
         }
 
 

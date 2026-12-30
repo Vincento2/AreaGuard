@@ -1,4 +1,3 @@
-
 from homeassistant import config_entries, data_entry_flow
 from homeassistant.core import callback
 from homeassistant.helpers import selector
@@ -29,6 +28,7 @@ from .const import (
     DEFAULT_NOTIFY_RECOVERY,
 )
 from .helpers import get_entry_settings
+from .translation_helper import async_get_translation
 
 
 class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -77,7 +77,10 @@ class AreaGuardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Set the AreaGuard name."""
 
         if self._is_central:
-            suggested_name = "AreaGuard - Central"
+            suggested_name = await async_get_translation(
+                self.hass,
+                "central_instance_name",
+            )
         else:
             area_registry = ar.async_get(self.hass)
             area = area_registry.async_get_area(self._area_id)
@@ -447,23 +450,20 @@ class AreaGuardOptionsFlow(config_entries.OptionsFlow):
 
             domain, service = notification_service.split(".", 1)
 
-            language = self.hass.config.language.split("-")[0]
-
-            test_messages = {
-                "de": "Die Testbenachrichtigung wurde erfolgreich gesendet.",
-                "en": "The test notification was sent successfully.",
-            }
-
-            message = test_messages.get(
-                language,
-                test_messages["en"],
+            title = await async_get_translation(
+                self.hass,
+                "test_notification_title",
+            )
+            message = await async_get_translation(
+                self.hass,
+                "test_notification_message",
             )
 
             await self.hass.services.async_call(
                 domain,
                 service,
                 {
-                    "title": "AreaGuard",
+                    "title": title,
                     "message": message,
                 },
                 blocking=True,

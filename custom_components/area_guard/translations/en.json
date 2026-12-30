@@ -1,9 +1,25 @@
-
 {
+  "common": {
+    "central_instance_name": "AreaGuard – Central",
+    "test_notification_title": "AreaGuard",
+    "test_notification_message": "The test notification was sent successfully.",
+    "notification_battery_warning_title": "AreaGuard – Battery warning",
+    "notification_battery_warning_message": "{name} has a low battery level of {level} {unit}.",
+    "notification_battery_critical_title": "AreaGuard – Critical battery level",
+    "notification_battery_critical_message": "{name} has a critically low battery level of {level} {unit}.",
+    "notification_device_offline_title": "AreaGuard – Device or battery sensor unavailable",
+    "notification_device_offline_message": "{name} is unavailable.",
+    "notification_device_recovery_title": "AreaGuard – Device or battery sensor available again",
+    "notification_device_recovery_message": "{name} is available again.",
+    "notification_battery_recovery_title": "AreaGuard – Battery level back to normal",
+    "notification_battery_recovery_message": "The battery level of {name} is back in the normal range ({level} {unit}).",
+    "missing_area_notification_title": "AreaGuard – Configuration error",
+    "missing_area_notification_message": "The Home Assistant area monitored by AreaGuard has been deleted or is no longer available.\n\nThis AreaGuard instance can no longer monitor that area. Assign a new area to the instance or remove it."
+  },
   "config": {
     "step": {
       "user": {
-        "title": "Select Monitoring Type",
+        "title": "Select monitoring type",
         "description": "Choose whether AreaGuard should monitor a single area or all battery devices centrally.",
         "data": {
           "is_central": "Central battery monitoring",
@@ -11,14 +27,14 @@
         }
       },
       "name": {
-        "title": "Name AreaGuard",
+        "title": "Name this AreaGuard instance",
         "description": "Choose a name for this AreaGuard instance.",
         "data": {
           "name": "Name"
         }
       },
       "battery": {
-        "title": "Configure Monitoring",
+        "title": "Configure monitoring",
         "description": "Set the battery thresholds and choose whether device availability should be monitored.",
         "data": {
           "battery_warning": "Battery warning threshold",
@@ -27,15 +43,15 @@
         }
       },
       "notifications": {
-        "title": "Configure Notifications",
-        "description": "Choose whether and how AreaGuard should notify you about battery events.",
+        "title": "Configure notifications",
+        "description": "Choose whether and how AreaGuard should notify you about battery and device availability events.",
         "data": {
           "notifications_enabled": "Enable notifications",
-          "notification_service": "Recipient",
+          "notification_service": "Notification service",
           "notify_battery_warning": "Battery warnings",
-          "notify_battery_critical": "Critical battery warnings",
-          "notify_offline": "Offline notifications",
-          "notify_recovery": "Recovery notifications"
+          "notify_battery_critical": "Critical battery alerts",
+          "notify_offline": "Notifications for unavailable devices or battery sensors",
+          "notify_recovery": "Notifications when devices recover or battery levels return to normal"
         }
       }
     }
@@ -43,14 +59,14 @@
   "options": {
     "step": {
       "init": {
-        "title": "AreaGuard Settings",
+        "title": "AreaGuard settings",
         "menu_options": {
-          "general": "General Settings",
+          "general": "General settings",
           "notifications": "Notifications"
         }
       },
       "general": {
-        "title": "General Settings",
+        "title": "General settings",
         "data": {
           "name": "Name",
           "area_id": "Area",
@@ -62,23 +78,23 @@
       "notifications": {
         "title": "Notifications",
         "menu_options": {
-          "notification_settings": "Notification Settings",
-          "test_notification": "Send Test Notification"
+          "notification_settings": "Notification settings",
+          "test_notification": "Send test notification"
         }
       },
       "notification_settings": {
-        "title": "Notification Settings",
+        "title": "Notification settings",
         "data": {
           "notifications_enabled": "Enable notifications",
-          "notification_service": "Recipient",
+          "notification_service": "Notification service",
           "notify_battery_warning": "Battery warnings",
-          "notify_battery_critical": "Critical battery warnings",
-          "notify_offline": "Offline notifications",
-          "notify_recovery": "Recovery notifications"
+          "notify_battery_critical": "Critical battery alerts",
+          "notify_offline": "Notifications for unavailable devices or battery sensors",
+          "notify_recovery": "Notifications when devices recover or battery levels return to normal"
         }
       },
       "test_notification": {
-        "title": "Test Notification",
+        "title": "Test notification",
         "description": "Selected notification service: {service}\n\nSubmitting this form will send a test notification."
       }
     },
@@ -91,19 +107,19 @@
   "entity": {
     "sensor": {
       "battery_count": {
-        "name": "Battery Devices"
+        "name": "Battery sensors"
       },
       "battery_warnings": {
-        "name": "Battery Warnings"
+        "name": "Battery warnings"
       },
       "battery_critical": {
-        "name": "Critical Batteries"
+        "name": "Critical battery levels"
       },
       "offline_batteries": {
-        "name": "Offline Battery Sensors"
+        "name": "Unavailable battery sensors"
       },
       "offline_devices": {
-        "name": "Offline Devices"
+        "name": "Unavailable devices"
       }
     }
   }

@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import homeassistant.helpers.config_validation as cv
@@ -22,11 +21,12 @@ from .const import (
 from .helpers import get_entry_settings
 from .coordinator import async_setup_area_guard_coordinator
 from .notifications import async_setup_notifications
+from .translation_helper import async_get_translation
 
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-CARD_VERSION = "1.3.4"
+CARD_VERSION = "1.3.5"
 STATIC_URL = f"/{DOMAIN}"
 STATIC_DIR = Path(__file__).parent / "www"
 CARD_URL = f"{STATIC_URL}/area-guard-card.js?v={CARD_VERSION}"
@@ -165,19 +165,22 @@ async def async_check_area(
     notification_id = get_area_notification_id(entry)
 
     if area is None:
+        title = await async_get_translation(
+            hass,
+            "missing_area_notification_title",
+        )
+        message = await async_get_translation(
+            hass,
+            "missing_area_notification_message",
+        )
+
         await hass.services.async_call(
             "persistent_notification",
             "create",
             {
                 "notification_id": notification_id,
-                "title": "AreaGuard – Konfigurationsfehler",
-                "message": (
-                    "Der von AreaGuard überwachte Home-Assistant-Bereich "
-                    "wurde gelöscht.\n\n"
-                    "Die AreaGuard-Instanz kann diesen Bereich nicht mehr "
-                    "überwachen. Bitte weise der Instanz einen neuen Bereich "
-                    "zu oder entferne sie."
-                ),
+                "title": title,
+                "message": message,
             },
             blocking=True,
         )

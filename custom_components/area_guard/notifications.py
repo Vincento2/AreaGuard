@@ -1,4 +1,3 @@
-
 """AreaGuard notification handling."""
 
 import asyncio
@@ -24,6 +23,7 @@ from .const import (
 )
 from .helpers import get_entry_settings
 from .coordinator import AreaGuardCoordinator
+from .translation_helper import async_get_translation
 
 
 async def async_setup_notifications(
@@ -134,7 +134,7 @@ async def async_setup_notifications(
         level: int | float | None = None,
         unit: str = "%",
     ) -> None:
-        """Send a notification when the matching option is enabled."""
+        """Send a localized notification when the matching option is enabled."""
 
         settings = get_settings()
 
@@ -144,6 +144,8 @@ async def async_setup_notifications(
         ):
             return
 
+        # Device availability notifications depend on availability monitoring.
+        # Battery recovery notifications are intentionally independent of it.
         if status in ("offline", "recovery") and not settings.get(
             CONF_MONITOR_AVAILABILITY,
             True,
@@ -155,38 +157,40 @@ async def async_setup_notifications(
                 CONF_NOTIFY_BATTERY_WARNING,
                 DEFAULT_NOTIFY_BATTERY_WARNING,
             )
-            title = "AreaGuard – Batteriewarnung"
-            message = (
-                f"{name} hat einen niedrigen Batteriestand von "
-                f"{level if level is not None else '?'} {unit}."
-            )
+            title_key = "notification_battery_warning_title"
+            message_key = "notification_battery_warning_message"
 
         elif status == "critical":
             enabled = settings.get(
                 CONF_NOTIFY_BATTERY_CRITICAL,
                 DEFAULT_NOTIFY_BATTERY_CRITICAL,
             )
-            title = "AreaGuard – Kritischer Batteriestand"
-            message = (
-                f"{name} hat einen kritischen Batteriestand von "
-                f"{level if level is not None else '?'} {unit}."
-            )
+            title_key = "notification_battery_critical_title"
+            message_key = "notification_battery_critical_message"
 
         elif status == "offline":
             enabled = settings.get(
                 CONF_NOTIFY_OFFLINE,
                 DEFAULT_NOTIFY_OFFLINE,
             )
-            title = "AreaGuard – Gerät nicht erreichbar"
-            message = f"{name} ist nicht erreichbar."
+            title_key = "notification_device_offline_title"
+            message_key = "notification_device_offline_message"
 
         elif status == "recovery":
             enabled = settings.get(
                 CONF_NOTIFY_RECOVERY,
                 DEFAULT_NOTIFY_RECOVERY,
             )
-            title = "AreaGuard – Status wiederhergestellt"
-            message = f"{name} ist wieder erreichbar."
+            title_key = "notification_device_recovery_title"
+            message_key = "notification_device_recovery_message"
+
+        elif status == "battery_recovery":
+            enabled = settings.get(
+                CONF_NOTIFY_RECOVERY,
+                DEFAULT_NOTIFY_RECOVERY,
+            )
+            title_key = "notification_battery_recovery_title"
+            message_key = "notification_battery_recovery_message"
 
         else:
             return
@@ -209,6 +213,19 @@ async def async_setup_notifications(
         if not domain or not service:
             return
 
+        placeholders = {
+            "name": name,
+            "level": level if level is not None else "?",
+            "unit": unit or "%",
+        }
+
+        title = await async_get_translation(hass, title_key)
+        message = await async_get_translation(
+            hass,
+            message_key,
+            placeholders=placeholders,
+        )
+
         await hass.services.async_call(
             domain,
             service,
@@ -228,7 +245,7 @@ async def async_setup_notifications(
 
         monitored_batteries = data.get("battery_entities", set())
         monitored_devices = data.get("monitored_device_ids", set())
-        device_state_complete = data.get("device_state_complete", {})
+        device_recovery_ready = data.get("device_recovery_ready", {})
 
         settings = get_settings()
         monitor_availability = settings.get(
@@ -276,8 +293,8 @@ async def async_setup_notifications(
             for target_key in offline_targets:
                 synchronized_statuses[target_key] = "offline"
 
-            # Preserve previously stored offline states while device/entity
-            # state information is still incomplete during startup.
+            # Preserve previously stored offline states while no entity has
+            # yet provided a state other than unavailable.
             for target_key, previous_status in previous_statuses.items():
                 if previous_status != "offline" or target_key in offline_targets:
                     continue
@@ -287,7 +304,7 @@ async def async_setup_notifications(
 
                     if (
                         device_id in monitored_devices
-                        and not device_state_complete.get(device_id, False)
+                        and not device_recovery_ready.get(device_id, False)
                     ):
                         synchronized_statuses[target_key] = "offline"
 
@@ -317,7 +334,7 @@ async def async_setup_notifications(
 
             monitored_batteries = data.get("battery_entities", set())
             monitored_devices = data.get("monitored_device_ids", set())
-            device_state_complete = data.get("device_state_complete", {})
+            device_recovery_ready = data.get("device_recovery_ready", {})
 
             settings = get_settings()
             monitor_availability = settings.get(
@@ -389,7 +406,7 @@ async def async_setup_notifications(
                 if key.startswith("device:"):
                     device_id = key.removeprefix("device:")
 
-                    if device_state_complete.get(device_id, False):
+                    if device_recovery_ready.get(device_id, False):
                         active_statuses.pop(key, None)
 
                         battery = batteries_by_device.get(device_id)
@@ -439,9 +456,9 @@ async def async_setup_notifications(
                     active_statuses.pop(key, None)
                     notifications_to_send.append((
                         battery["name"],
-                        "recovery",
-                        None,
-                        None,
+                        "battery_recovery",
+                        battery.get("battery_level"),
+                        battery.get("unit") or "%",
                     ))
 
             # Add new states and handle warning/critical severity changes.

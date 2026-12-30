@@ -1,17 +1,33 @@
-
 {
+  "common": {
+    "central_instance_name": "AreaGuard – Zentral",
+    "test_notification_title": "AreaGuard",
+    "test_notification_message": "Die Testbenachrichtigung wurde erfolgreich gesendet.",
+    "notification_battery_warning_title": "AreaGuard – Batteriewarnung",
+    "notification_battery_warning_message": "{name} hat einen niedrigen Batteriestand von {level} {unit}.",
+    "notification_battery_critical_title": "AreaGuard – Kritischer Batteriestand",
+    "notification_battery_critical_message": "{name} hat einen kritischen Batteriestand von {level} {unit}.",
+    "notification_device_offline_title": "AreaGuard – Gerät oder Batteriesensor nicht erreichbar",
+    "notification_device_offline_message": "{name} ist nicht erreichbar.",
+    "notification_device_recovery_title": "AreaGuard – Gerät oder Batteriesensor wieder erreichbar",
+    "notification_device_recovery_message": "{name} ist wieder erreichbar.",
+    "notification_battery_recovery_title": "AreaGuard – Batteriestand wieder normal",
+    "notification_battery_recovery_message": "Der Batteriestand von {name} liegt wieder im normalen Bereich ({level} {unit}).",
+    "missing_area_notification_title": "AreaGuard – Konfigurationsfehler",
+    "missing_area_notification_message": "Der von AreaGuard überwachte Home-Assistant-Bereich wurde gelöscht oder ist nicht mehr verfügbar.\n\nDie AreaGuard-Instanz kann diesen Bereich nicht mehr überwachen. Bitte weise der Instanz einen neuen Bereich zu oder entferne sie."
+  },
   "config": {
     "step": {
       "user": {
         "title": "Überwachungsart auswählen",
-        "description": "Entscheide, ob AreaGuard einen einzelnen Bereich oder zentral alle Batteriegeräte überwachen soll.",
+        "description": "Wähle, ob AreaGuard einen einzelnen Bereich oder zentral alle Batteriegeräte überwachen soll.",
         "data": {
           "is_central": "Zentrale Batterieüberwachung",
           "area_id": "Bereich"
         }
       },
       "name": {
-        "title": "AreaGuard benennen",
+        "title": "AreaGuard-Instanz benennen",
         "description": "Lege einen Namen für diese AreaGuard-Instanz fest.",
         "data": {
           "name": "Name"
@@ -28,14 +44,14 @@
       },
       "notifications": {
         "title": "Benachrichtigungen konfigurieren",
-        "description": "Lege fest, ob und über welchen Dienst AreaGuard dich über Batterieereignisse informieren soll.",
+        "description": "Lege fest, ob und über welchen Benachrichtigungsdienst AreaGuard dich über Batterie- und Geräteverfügbarkeitsereignisse informieren soll.",
         "data": {
           "notifications_enabled": "Benachrichtigungen aktivieren",
-          "notification_service": "Empfänger",
+          "notification_service": "Benachrichtigungsdienst",
           "notify_battery_warning": "Batteriewarnungen",
           "notify_battery_critical": "Kritische Batteriewarnungen",
-          "notify_offline": "Offline-Meldungen",
-          "notify_recovery": "Wiederherstellungsmeldungen"
+          "notify_offline": "Meldungen bei nicht erreichbaren Geräten oder Batteriesensoren",
+          "notify_recovery": "Meldungen bei wieder erreichbaren Geräten und normalem Batteriestand"
         }
       }
     }
@@ -43,7 +59,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "AreaGuard Einstellungen",
+        "title": "AreaGuard-Einstellungen",
         "menu_options": {
           "general": "Allgemeine Einstellungen",
           "notifications": "Benachrichtigungen"
@@ -70,11 +86,11 @@
         "title": "Benachrichtigungseinstellungen",
         "data": {
           "notifications_enabled": "Benachrichtigungen aktivieren",
-          "notification_service": "Empfänger",
+          "notification_service": "Benachrichtigungsdienst",
           "notify_battery_warning": "Batteriewarnungen",
           "notify_battery_critical": "Kritische Batteriewarnungen",
-          "notify_offline": "Offline-Meldungen",
-          "notify_recovery": "Wiederherstellungsmeldungen"
+          "notify_offline": "Meldungen bei nicht erreichbaren Geräten oder Batteriesensoren",
+          "notify_recovery": "Meldungen bei wieder erreichbaren Geräten und normalem Batteriestand"
         }
       },
       "test_notification": {
@@ -91,19 +107,19 @@
   "entity": {
     "sensor": {
       "battery_count": {
-        "name": "Batteriegeräte"
+        "name": "Batteriesensoren"
       },
       "battery_warnings": {
         "name": "Batteriewarnungen"
       },
       "battery_critical": {
-        "name": "Kritische Batterien"
+        "name": "Kritische Batteriestände"
       },
       "offline_batteries": {
-        "name": "Offline-Batteriesensoren"
+        "name": "Nicht erreichbare Batteriesensoren"
       },
       "offline_devices": {
-        "name": "Offline-Geräte"
+        "name": "Nicht erreichbare Geräte"
       }
     }
   }
