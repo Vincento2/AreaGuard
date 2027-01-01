@@ -1,2 +1,6 @@
 # Keep this Home Assistant test package aligned with the latest CI matrix entry.
 pytest-homeassistant==2026.12.3
+
+# pytest-homeassistant's Bluetooth fixture still patches recover_adapter,
+# which was removed in habluetooth 10. Keep the test environment compatible.
+habluetooth<10
