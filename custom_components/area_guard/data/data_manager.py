@@ -2,24 +2,30 @@
 """Central data manager for AreaGuard."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from datetime import datetime
 
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.helpers import (
     area_registry as ar,
     device_registry as dr,
     entity_registry as er,
 )
+from homeassistant.helpers.event import async_call_later
 
 from .inventory import Inventory
+from .subscriptions import StateSubscriptionManager
 
 _LOGGER = logging.getLogger(__name__)
 
+REGISTRY_REFRESH_DELAY = 0.1
+
 InventoryListener = Callable[[Inventory], None]
+StateChangeListener = Callable[[Event], None]
 
 
 class AreaGuardDataManager:
-    """Manage shared Home Assistant registry data for AreaGuard."""
+    """Manage shared Home Assistant data for AreaGuard."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the data manager."""
@@ -29,6 +35,10 @@ class AreaGuardDataManager:
 
         self._registry_unsubscribers: list[Callable[[], None]] = []
         self._inventory_listeners: dict[object, InventoryListener] = {}
+
+        self._subscriptions = StateSubscriptionManager(hass)
+
+        self._pending_refresh_unsubscribe: Callable[[], None] | None = None
 
         self._is_setup = False
 
@@ -48,28 +58,52 @@ class AreaGuardDataManager:
 
         return self.inventory
 
+    @callback
+    def get_state(self, entity_id: str) -> State | None:
+        """Return the current Home Assistant state of an entity."""
+
+        return self.hass.states.get(entity_id)
+
     async def async_setup(self) -> None:
-        """Build the initial inventory and register registry listeners."""
+        """Initialize inventory, subscriptions and registry listeners."""
 
         if self._is_setup:
             return
 
-        inventory = Inventory.from_home_assistant(self.hass)
+        await self._subscriptions.async_setup()
 
-        unsubscribers = [
-            self.hass.bus.async_listen(
-                er.EVENT_ENTITY_REGISTRY_UPDATED,
-                self._async_registry_changed,
-            ),
-            self.hass.bus.async_listen(
-                dr.EVENT_DEVICE_REGISTRY_UPDATED,
-                self._async_registry_changed,
-            ),
-            self.hass.bus.async_listen(
-                ar.EVENT_AREA_REGISTRY_UPDATED,
-                self._async_registry_changed,
-            ),
-        ]
+        unsubscribers: list[Callable[[], None]] = []
+
+        try:
+            inventory = Inventory.from_home_assistant(self.hass)
+
+            unsubscribers.append(
+                self.hass.bus.async_listen(
+                    er.EVENT_ENTITY_REGISTRY_UPDATED,
+                    self._async_registry_changed,
+                )
+            )
+
+            unsubscribers.append(
+                self.hass.bus.async_listen(
+                    dr.EVENT_DEVICE_REGISTRY_UPDATED,
+                    self._async_registry_changed,
+                )
+            )
+
+            unsubscribers.append(
+                self.hass.bus.async_listen(
+                    ar.EVENT_AREA_REGISTRY_UPDATED,
+                    self._async_registry_changed,
+                )
+            )
+
+        except Exception:
+            for unsubscribe in reversed(unsubscribers):
+                unsubscribe()
+
+            await self._subscriptions.async_unload()
+            raise
 
         self._inventory = inventory
         self._registry_unsubscribers = unsubscribers
@@ -84,13 +118,19 @@ class AreaGuardDataManager:
         )
 
     async def async_unload(self) -> None:
-        """Remove registry listeners and release inventory resources."""
+        """Remove listeners and release shared resources."""
+
+        if self._pending_refresh_unsubscribe is not None:
+            self._pending_refresh_unsubscribe()
+            self._pending_refresh_unsubscribe = None
 
         for unsubscribe in reversed(self._registry_unsubscribers):
             unsubscribe()
 
         self._registry_unsubscribers.clear()
         self._inventory_listeners.clear()
+
+        await self._subscriptions.async_unload()
 
         self._inventory = None
         self._is_setup = False
@@ -100,11 +140,7 @@ class AreaGuardDataManager:
         self,
         listener: InventoryListener,
     ) -> Callable[[], None]:
-        """Register a callback for inventory updates.
-
-        The listener is called synchronously with the new inventory.
-        It should schedule asynchronous work itself when necessary.
-        """
+        """Register a callback for inventory updates."""
 
         if not self._is_setup:
             raise RuntimeError(
@@ -123,15 +159,57 @@ class AreaGuardDataManager:
         return unsubscribe
 
     @callback
+    def subscribe_state_changes(
+        self,
+        entity_ids: Iterable[str],
+        listener: StateChangeListener,
+    ) -> Callable[[], None]:
+        """Subscribe to state changes through the shared subscription manager."""
+
+        if not self._is_setup:
+            raise RuntimeError(
+                "Cannot subscribe before the data manager is set up"
+            )
+
+        return self._subscriptions.subscribe(
+            entity_ids,
+            listener,
+        )
+
+    @callback
     def _async_registry_changed(self, event: Event) -> None:
-        """Rebuild the inventory after a registry change."""
+        """Schedule one inventory refresh for a group of registry changes."""
 
         if not self._is_setup:
             return
 
-        self._inventory = Inventory.from_home_assistant(self.hass)
+        if self._pending_refresh_unsubscribe is not None:
+            return
 
-        inventory = self._inventory
+        self._pending_refresh_unsubscribe = async_call_later(
+            self.hass,
+            REGISTRY_REFRESH_DELAY,
+            self._async_refresh_inventory,
+        )
+
+    @callback
+    def _async_refresh_inventory(self, now: datetime) -> None:
+        """Rebuild inventory after the registry update delay."""
+
+        self._pending_refresh_unsubscribe = None
+
+        if not self._is_setup:
+            return
+
+        try:
+            inventory = Inventory.from_home_assistant(self.hass)
+        except Exception:
+            _LOGGER.exception(
+                "Failed to refresh AreaGuard inventory"
+            )
+            return
+
+        self._inventory = inventory
 
         for listener in tuple(self._inventory_listeners.values()):
             try:

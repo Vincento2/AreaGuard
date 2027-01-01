@@ -16,7 +16,7 @@ from .const import (
     CONF_MONITOR_AVAILABILITY,
 )
 from .helpers import get_entry_settings
-from .coordinator import AreaGuardCoordinator
+from .coordinator_adapter import AreaGuardCoordinatorAdapter
 
 
 async def async_setup_entry(
@@ -26,7 +26,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up AreaGuard sensors."""
 
-    coordinator: AreaGuardCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: AreaGuardCoordinatorAdapter = hass.data[DOMAIN][entry.entry_id]
 
     entities = [
         AreaGuardBatteryCountSensor(coordinator, entry),
@@ -54,7 +54,7 @@ class AreaGuardBaseSensor(CoordinatorEntity, SensorEntity):
 
     def __init__(
         self,
-        coordinator: AreaGuardCoordinator,
+        coordinator: AreaGuardCoordinatorAdapter,
         entry: ConfigEntry,
     ) -> None:
         """Initialize the sensor."""

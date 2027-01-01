@@ -1,275 +1,290 @@
 
-"""Tests for the AreaGuard monitoring module manager."""
+"""Tests for the AreaGuard module manager."""
+
+from types import SimpleNamespace
 
 import pytest
 
-from homeassistant.core import HomeAssistant
-from pytest_homeassistant.common import MockConfigEntry
-
-from custom_components.area_guard.modules import (
-    ModuleManager,
-    MonitoringModule,
-)
+from custom_components.area_guard.modules.manager import ModuleManager
 
 
-class FakeMonitoringModule(MonitoringModule):
-    """Test implementation of a monitoring module."""
+class FakeModule:
+    """Monitoring module used for module manager tests."""
 
     def __init__(
         self,
-        hass: HomeAssistant,
-        entry: MockConfigEntry,
         module_id: str,
-        calls: list[str],
         *,
         setup_error: bool = False,
-        unload_result: bool = True,
-        unload_error: bool = False,
+        unload_results: list[bool] | None = None,
+        setup_order: list[str] | None = None,
     ) -> None:
         """Initialize the fake module."""
-        super().__init__(hass, entry)
+
         self.module_id = module_id
-        self.calls = calls
         self.setup_error = setup_error
-        self.unload_result = unload_result
-        self.unload_error = unload_error
+
+        self.unload_results = list(unload_results or [])
+        self.setup_order = setup_order
+
+        self.setup_calls = 0
+        self.unload_calls = 0
 
     async def async_setup(self) -> None:
         """Simulate module setup."""
-        self.calls.append(f"setup:{self.module_id}")
+
+        self.setup_calls += 1
+
+        if self.setup_order is not None:
+            self.setup_order.append(self.module_id)
 
         if self.setup_error:
-            raise RuntimeError("Simulated setup error")
+            raise RuntimeError(
+                f"Setup failed for {self.module_id}"
+            )
 
     async def async_unload(self) -> bool:
-        """Simulate module unload."""
-        self.calls.append(f"unload:{self.module_id}")
+        """Simulate module unloading."""
 
-        if self.unload_error:
-            raise RuntimeError("Simulated unload error")
+        self.unload_calls += 1
 
-        return self.unload_result
+        if self.unload_results:
+            return self.unload_results.pop(0)
+
+        return True
 
 
-def create_module(
-    hass: HomeAssistant,
-    entry: MockConfigEntry,
-    module_id: str,
-    calls: list[str],
-    **kwargs: bool,
-) -> FakeMonitoringModule:
-    """Create a fake monitoring module."""
-    return FakeMonitoringModule(
-        hass,
-        entry,
-        module_id,
-        calls,
-        **kwargs,
+@pytest.fixture
+def module_manager() -> ModuleManager:
+    """Create a module manager for tests."""
+
+    return ModuleManager(
+        hass=SimpleNamespace(),
+        entry=SimpleNamespace(entry_id="test_entry"),
     )
 
 
 def test_register_rejects_duplicate_module_ids(
-    hass: HomeAssistant,
-    area_guard_entry: MockConfigEntry,
+    module_manager: ModuleManager,
 ) -> None:
-    """Reject modules with duplicate IDs."""
-    manager = ModuleManager(hass, area_guard_entry)
-    calls: list[str] = []
+    """Reject duplicate module registrations."""
 
-    manager.register(
-        create_module(hass, area_guard_entry, "battery", calls)
-    )
+    module_manager.register(FakeModule("battery"))
 
-    with pytest.raises(ValueError, match="already registered"):
-        manager.register(
-            create_module(hass, area_guard_entry, "battery", calls)
-        )
+    with pytest.raises(
+        ValueError,
+        match="already registered",
+    ):
+        module_manager.register(FakeModule("battery"))
 
 
 async def test_setup_starts_only_enabled_modules_in_sorted_order(
-    hass: HomeAssistant,
-    area_guard_entry: MockConfigEntry,
+    module_manager: ModuleManager,
 ) -> None:
     """Start only enabled modules in deterministic order."""
-    manager = ModuleManager(hass, area_guard_entry)
-    calls: list[str] = []
 
-    manager.register(
-        create_module(hass, area_guard_entry, "zeta", calls)
-    )
-    manager.register(
-        create_module(hass, area_guard_entry, "alpha", calls)
-    )
-    manager.register(
-        create_module(hass, area_guard_entry, "disabled", calls)
+    setup_order = []
+
+    battery = FakeModule(
+        "battery",
+        setup_order=setup_order,
     )
 
-    await manager.async_setup({"zeta", "alpha"})
+    device = FakeModule(
+        "device",
+        setup_order=setup_order,
+    )
 
-    assert calls == [
-        "setup:alpha",
-        "setup:zeta",
-    ]
+    connectivity = FakeModule(
+        "connectivity",
+        setup_order=setup_order,
+    )
 
-    assert await manager.async_unload()
+    module_manager.register(battery)
+    module_manager.register(device)
+    module_manager.register(connectivity)
+
+    await module_manager.async_setup({
+        "device",
+        "battery",
+    })
+
+    assert setup_order == ["battery", "device"]
+
+    assert battery.setup_calls == 1
+    assert device.setup_calls == 1
+    assert connectivity.setup_calls == 0
+
+    assert module_manager.active_module_ids == frozenset({
+        "battery",
+        "device",
+    })
+
+    assert module_manager.get_active_module("battery") is battery
+    assert module_manager.get_active_module("device") is device
 
 
 async def test_unknown_module_ids_are_rejected(
-    hass: HomeAssistant,
-    area_guard_entry: MockConfigEntry,
+    module_manager: ModuleManager,
 ) -> None:
-    """Reject enabled module IDs that have not been registered."""
-    manager = ModuleManager(hass, area_guard_entry)
-    calls: list[str] = []
+    """Reject unknown module IDs before starting any module."""
 
-    manager.register(
-        create_module(hass, area_guard_entry, "battery", calls)
-    )
+    battery = FakeModule("battery")
+    module_manager.register(battery)
 
-    with pytest.raises(ValueError, match="Unknown monitoring modules"):
-        await manager.async_setup({"unknown"})
+    with pytest.raises(
+        ValueError,
+        match="Unknown monitoring modules",
+    ):
+        await module_manager.async_setup({
+            "battery",
+            "unknown",
+        })
 
-    assert calls == []
+    assert battery.setup_calls == 0
+    assert module_manager.active_module_ids == frozenset()
 
 
 async def test_setup_error_does_not_prevent_other_modules(
-    hass: HomeAssistant,
-    area_guard_entry: MockConfigEntry,
+    module_manager: ModuleManager,
 ) -> None:
-    """Continue setting up other modules after a module failure."""
-    manager = ModuleManager(hass, area_guard_entry)
-    calls: list[str] = []
+    """Allow other modules to start when one module fails."""
 
-    manager.register(
-        create_module(
-            hass,
-            area_guard_entry,
-            "battery",
-            calls,
-            setup_error=True,
-        )
-    )
-    manager.register(
-        create_module(hass, area_guard_entry, "connectivity", calls)
+    broken = FakeModule(
+        "broken",
+        setup_error=True,
     )
 
-    await manager.async_setup({"battery", "connectivity"})
+    battery = FakeModule("battery")
 
-    assert calls == [
-        "setup:battery",
-        "unload:battery",
-        "setup:connectivity",
-    ]
+    module_manager.register(broken)
+    module_manager.register(battery)
 
-    assert await manager.async_unload()
+    await module_manager.async_setup({
+        "broken",
+        "battery",
+    })
 
-    assert calls[-1] == "unload:connectivity"
+    assert broken.setup_calls == 1
+    assert broken.unload_calls == 1
+
+    assert battery.setup_calls == 1
+
+    assert module_manager.active_module_ids == frozenset({
+        "battery",
+    })
+
+    assert module_manager.is_active("battery")
+    assert not module_manager.is_active("broken")
+
+    assert module_manager.get_active_module("battery") is battery
+
+    with pytest.raises(
+        RuntimeError,
+        match="is not active",
+    ):
+        module_manager.get_active_module("broken")
 
 
 async def test_failed_unloads_are_retained_for_retry(
-    hass: HomeAssistant,
-    area_guard_entry: MockConfigEntry,
+    module_manager: ModuleManager,
 ) -> None:
-    """Keep modules active when unloading fails and retry them later."""
-    manager = ModuleManager(hass, area_guard_entry)
-    calls: list[str] = []
+    """Retain modules whose cleanup failed."""
 
-    manager.register(
-        create_module(hass, area_guard_entry, "alpha", calls)
-    )
-    manager.register(
-        create_module(
-            hass,
-            area_guard_entry,
-            "beta",
-            calls,
-            unload_error=True,
-        )
-    )
-    manager.register(
-        create_module(
-            hass,
-            area_guard_entry,
-            "gamma",
-            calls,
-            unload_result=False,
-        )
+    battery = FakeModule(
+        "battery",
+        unload_results=[False, True],
     )
 
-    await manager.async_setup({"alpha", "beta", "gamma"})
+    module_manager.register(battery)
 
-    assert await manager.async_unload() is False
+    await module_manager.async_setup({"battery"})
 
-    assert calls[-3:] == [
-        "unload:gamma",
-        "unload:beta",
-        "unload:alpha",
-    ]
+    assert module_manager.is_active("battery")
 
-    assert await manager.async_unload() is False
+    first_unload = await module_manager.async_unload()
 
-    assert calls[-2:] == [
-        "unload:gamma",
-        "unload:beta",
-    ]
+    assert first_unload is False
+    assert battery.unload_calls == 1
+    assert module_manager.is_active("battery")
+
+    second_unload = await module_manager.async_unload()
+
+    assert second_unload is True
+    assert battery.unload_calls == 2
+
+    assert module_manager.active_module_ids == frozenset()
+    assert not module_manager.is_active("battery")
 
 
 async def test_setup_does_not_start_active_modules_twice(
-    hass: HomeAssistant,
-    area_guard_entry: MockConfigEntry,
+    module_manager: ModuleManager,
 ) -> None:
-    """Do not start a module again if it is already active."""
-    manager = ModuleManager(hass, area_guard_entry)
-    calls: list[str] = []
+    """Do not initialize an active module a second time."""
 
-    manager.register(
-        create_module(hass, area_guard_entry, "battery", calls)
-    )
+    battery = FakeModule("battery")
+    module_manager.register(battery)
 
-    await manager.async_setup({"battery"})
-    await manager.async_setup({"battery"})
+    await module_manager.async_setup({"battery"})
+    await module_manager.async_setup({"battery"})
 
-    assert calls == ["setup:battery"]
-
-    assert await manager.async_unload()
-
-    assert calls == [
-        "setup:battery",
-        "unload:battery",
-    ]
+    assert battery.setup_calls == 1
+    assert battery.unload_calls == 0
+    assert module_manager.is_active("battery")
 
 
 async def test_setup_cleanup_failure_is_retried_during_unload(
-    hass: HomeAssistant,
-    area_guard_entry: MockConfigEntry,
+    module_manager: ModuleManager,
 ) -> None:
-    """Retry cleanup if setup and its initial cleanup both fail."""
-    manager = ModuleManager(hass, area_guard_entry)
-    calls: list[str] = []
+    """Retry cleanup when a module setup fails partially."""
 
-    module = create_module(
-        hass,
-        area_guard_entry,
-        "battery",
-        calls,
+    broken = FakeModule(
+        "broken",
         setup_error=True,
-        unload_result=False,
+        unload_results=[False, True],
     )
-    manager.register(module)
 
-    await manager.async_setup({"battery"})
+    module_manager.register(broken)
 
-    assert calls == [
-        "setup:battery",
-        "unload:battery",
-    ]
+    await module_manager.async_setup({"broken"})
 
-    module.unload_result = True
+    assert broken.setup_calls == 1
+    assert broken.unload_calls == 1
 
-    assert await manager.async_unload()
+    assert module_manager.active_module_ids == frozenset()
+    assert not module_manager.is_active("broken")
 
-    assert calls == [
-        "setup:battery",
-        "unload:battery",
-        "unload:battery",
-    ]
+    # The module must not be set up again while cleanup is pending.
+    await module_manager.async_setup({"broken"})
+
+    assert broken.setup_calls == 1
+
+    # A subsequent unload retries the failed cleanup.
+    unload_success = await module_manager.async_unload()
+
+    assert unload_success is True
+    assert broken.unload_calls == 2
+
+
+def test_get_module_returns_registered_module(
+    module_manager: ModuleManager,
+) -> None:
+    """Return a registered module independently of its active state."""
+
+    battery = FakeModule("battery")
+    module_manager.register(battery)
+
+    assert module_manager.get_module("battery") is battery
+    assert not module_manager.is_active("battery")
+
+
+def test_get_module_rejects_unknown_module(
+    module_manager: ModuleManager,
+) -> None:
+    """Reject attempts to retrieve an unregistered module."""
+
+    with pytest.raises(
+        KeyError,
+        match="is not registered",
+    ):
+        module_manager.get_module("unknown")

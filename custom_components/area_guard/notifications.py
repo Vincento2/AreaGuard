@@ -1,3 +1,4 @@
+
 """AreaGuard notification handling."""
 
 import asyncio
@@ -23,7 +24,7 @@ from .const import (
     DEFAULT_NOTIFY_RECOVERY,
 )
 from .helpers import get_entry_settings
-from .coordinator import AreaGuardCoordinator
+from .coordinator_adapter import AreaGuardCoordinatorAdapter
 from .translation_helper import async_get_translation
 
 
@@ -33,7 +34,7 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_notifications(
     hass: HomeAssistant,
     entry: ConfigEntry,
-    coordinator: AreaGuardCoordinator,
+    coordinator: AreaGuardCoordinatorAdapter,
 ):
     """Set up persistent battery and availability notifications."""
 

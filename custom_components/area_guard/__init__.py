@@ -1,3 +1,7 @@
+
+"""Set up the AreaGuard integration."""
+
+import logging
 from pathlib import Path
 
 import homeassistant.helpers.config_validation as cv
@@ -8,7 +12,7 @@ from homeassistant.components.frontend import (
 )
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.core import HomeAssistant, Event
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
@@ -18,11 +22,18 @@ from .const import (
     CONF_AREA_ID,
     CONF_IS_CENTRAL,
 )
+from .coordinator_adapter import (
+    async_setup_area_guard_coordinator_adapter,
+)
+from .data.runtime import AreaGuardRuntime
 from .helpers import get_entry_settings
-from .coordinator import async_setup_area_guard_coordinator
+from .modules.battery import BatteryMonitoringModule
+from .modules.manager import ModuleManager
 from .notifications import async_setup_notifications
 from .translation_helper import async_get_translation
 
+
+_LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -33,6 +44,9 @@ CARD_URL = f"{STATIC_URL}/area-guard-card.js?v={CARD_VERSION}"
 
 AREA_DEVICE_STORE_VERSION = 1
 CENTRAL_AREA_NAME = "Zentral"
+
+RUNTIME_KEY = "runtime"
+MODULE_MANAGERS_KEY = "module_managers"
 
 
 def get_area_notification_id(entry: ConfigEntry) -> str:
@@ -219,16 +233,137 @@ async def async_setup_entry(
 ) -> bool:
     """Set up AreaGuard from a config entry."""
 
-    # Create the shared coordinator before setting up the sensors.
-    coordinator = await async_setup_area_guard_coordinator(
-        hass,
-        entry,
+    domain_data = hass.data.setdefault(DOMAIN, {})
+
+    # ---------------------------------------------------------
+    # 1. Acquire the shared runtime and DataManager.
+    # This cleanup callback is registered first, so it runs last.
+    # ---------------------------------------------------------
+
+    runtime = domain_data.get(RUNTIME_KEY)
+
+    if runtime is None:
+        runtime = AreaGuardRuntime(hass)
+        domain_data[RUNTIME_KEY] = runtime
+
+    try:
+        await runtime.async_add_entry(entry.entry_id)
+    except Exception:
+        if not runtime.active_entry_ids:
+            domain_data.pop(RUNTIME_KEY, None)
+        raise
+
+    async def async_release_runtime() -> None:
+        """Release shared resources after entry-specific resources."""
+
+        module_managers = domain_data.get(
+            MODULE_MANAGERS_KEY,
+            {},
+        )
+
+        if (
+            entry.entry_id in module_managers
+            or entry.entry_id in domain_data
+        ):
+            _LOGGER.error(
+                "Keeping the shared AreaGuard runtime because "
+                "resources for entry %s are still registered",
+                entry.entry_id,
+            )
+            return
+
+        await runtime.async_remove_entry(entry.entry_id)
+
+        if not runtime.active_entry_ids:
+            hass.data.get(DOMAIN, {}).pop(RUNTIME_KEY, None)
+
+    entry.async_on_unload(async_release_runtime)
+
+    # ---------------------------------------------------------
+    # 2. Create the entry-specific ModuleManager.
+    # Its cleanup callback runs after the coordinator adapter.
+    # ---------------------------------------------------------
+
+    module_managers = domain_data.setdefault(
+        MODULE_MANAGERS_KEY,
+        {},
     )
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = coordinator
+    module_manager = ModuleManager(hass, entry)
+    module_managers[entry.entry_id] = module_manager
 
-    entry.async_on_unload(coordinator.async_unload)
+    async def async_release_module_manager() -> None:
+        """Unload this entry's monitoring modules."""
+
+        unload_success = await module_manager.async_unload()
+
+        if not unload_success:
+            _LOGGER.error(
+                "Could not unload all monitoring modules for entry %s; "
+                "keeping their manager and shared resources",
+                entry.entry_id,
+            )
+            return
+
+        if module_managers.get(entry.entry_id) is module_manager:
+            module_managers.pop(entry.entry_id, None)
+
+        if not module_managers:
+            domain_data.pop(MODULE_MANAGERS_KEY, None)
+
+    entry.async_on_unload(async_release_module_manager)
+
+    # ---------------------------------------------------------
+    # 3. Register and start Battery Monitoring.
+    # ---------------------------------------------------------
+
+    battery_module = BatteryMonitoringModule(
+        hass,
+        entry,
+        runtime.data_manager,
+    )
+
+    module_manager.register(battery_module)
+
+    await module_manager.async_setup(
+        enabled_modules={"battery"},
+    )
+
+    if not module_manager.is_active("battery"):
+        raise RuntimeError(
+            "Battery monitoring module could not be initialized"
+        )
+
+    active_battery_module = module_manager.get_active_module(
+        "battery",
+    )
+
+    # ---------------------------------------------------------
+    # 4. Create the compatibility coordinator adapter.
+    # Its cleanup callback runs before the ModuleManager cleanup.
+    # ---------------------------------------------------------
+
+    coordinator = await async_setup_area_guard_coordinator_adapter(
+        hass,
+        entry,
+        active_battery_module,
+    )
+
+    domain_data[entry.entry_id] = coordinator
+
+    async def async_release_coordinator() -> None:
+        """Disconnect the coordinator from its monitoring module."""
+
+        await coordinator.async_unload()
+
+        if domain_data.get(entry.entry_id) is coordinator:
+            domain_data.pop(entry.entry_id, None)
+
+    entry.async_on_unload(async_release_coordinator)
+
+    # ---------------------------------------------------------
+    # 5. Set up the existing sensor platform.
+    # ---------------------------------------------------------
 
     await hass.config_entries.async_forward_entry_setups(
         entry,
@@ -236,6 +371,12 @@ async def async_setup_entry(
     )
 
     await async_sync_device_area(hass, entry)
+
+    # ---------------------------------------------------------
+    # 6. Set up notifications and the remaining entry listeners.
+    # These callbacks are registered after the coordinator callback
+    # and therefore run before it during unload.
+    # ---------------------------------------------------------
 
     unsubscribe_notifications = await async_setup_notifications(
         hass,
@@ -300,8 +441,6 @@ async def async_unload_entry(
             },
             blocking=True,
         )
-
-        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
 
         other_loaded_entries = [
             other_entry
