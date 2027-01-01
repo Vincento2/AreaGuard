@@ -21,7 +21,7 @@ from custom_components.area_guard.const import (
     DOMAIN,
 )
 
-from tests.helpers import add_sensor_entity, get_area_guard_sensor_states
+from .helpers import add_sensor_entity, get_area_guard_sensor_states
 
 
 @pytest.mark.parametrize(
