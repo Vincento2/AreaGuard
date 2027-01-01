@@ -1,9 +1,10 @@
 """Shared fixtures for AreaGuard tests."""
 
 from collections.abc import Generator
+from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, MockModule, mock_integration
 
 from homeassistant.core import HomeAssistant, ServiceCall
 
@@ -58,3 +59,15 @@ def persistent_notification_services(
             )
 
     yield
+
+@pytest.fixture(autouse=True)
+def mock_frontend_integration(hass: HomeAssistant) -> Generator[None]:
+    """Mock frontend setup; backend tests do not need frontend assets."""
+
+    mock_integration(hass, MockModule("frontend"))
+
+    with (
+        patch("homeassistant.components.frontend.add_extra_js_url"),
+        patch("homeassistant.components.frontend.remove_extra_js_url"),
+    ):
+        yield
