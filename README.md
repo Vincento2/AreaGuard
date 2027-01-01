@@ -2,7 +2,7 @@
 
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Vincento2&repository=AreaGuard&category=integration)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.11%2B-18BCF2.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/github/manifest-json/v/Vincento2/AreaGuard?filename=custom_components%2Farea_guard%2Fmanifest.json)](https://github.com/Vincento2/AreaGuard/releases)
+[![Version](https://img.shields.io/github/v/release/Vincento2/AreaGuard)](https://github.com/Vincento2/AreaGuard/releases)
 [![Languages](https://img.shields.io/badge/languages-English%20%7C%20German-2E9E6B.svg)](custom_components/area_guard/translations)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
