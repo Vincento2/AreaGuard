@@ -1,11 +1,10 @@
 """Shared fixtures for AreaGuard tests."""
 
 from collections.abc import Generator
-from unittest.mock import patch
-
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, MockModule, mock_integration
 
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.core import HomeAssistant, ServiceCall
 
 from custom_components.area_guard.const import (
@@ -65,9 +64,6 @@ def mock_frontend_integration(hass: HomeAssistant) -> Generator[None]:
     """Mock frontend setup; backend tests do not need frontend assets."""
 
     mock_integration(hass, MockModule("frontend"))
+    hass.data[DATA_EXTRA_MODULE_URL] = set()
 
-    with (
-        patch("homeassistant.components.frontend.add_extra_js_url"),
-        patch("homeassistant.components.frontend.remove_extra_js_url"),
-    ):
-        yield
+    yield
