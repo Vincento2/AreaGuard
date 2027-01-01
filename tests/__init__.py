@@ -1,0 +1,1 @@
+"""AreaGuard tests."""

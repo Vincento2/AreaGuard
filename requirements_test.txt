@@ -1,0 +1,2 @@
+# Keep this Home Assistant test package aligned with the latest CI matrix entry.
+pytest-homeassistant==2026.12.3
