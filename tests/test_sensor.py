@@ -2,6 +2,7 @@
 
 import pytest
 
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
@@ -169,11 +170,11 @@ async def test_area_entry_only_monitors_batteries_in_its_area(
     assert critical_count.state == "0"
 
 
-async def test_unload_removes_area_guard_sensor_states(
+async def test_unload_marks_area_guard_sensor_states_unavailable(
     hass: HomeAssistant,
     area_guard_entry: MockConfigEntry,
 ) -> None:
-    """Remove AreaGuard sensor states when the config entry is unloaded."""
+    """Keep registered AreaGuard entities but mark them unavailable on unload."""
 
     add_sensor_entity(
         hass,
@@ -198,6 +199,11 @@ async def test_unload_removes_area_guard_sensor_states(
     await hass.async_block_till_done()
 
     assert all(
-        hass.states.get(entity.entity_id) is None
+        entity_registry.async_get(entity.entity_id) is not None
+        for entity in area_guard_entities
+    )
+    assert all(
+        (state := hass.states.get(entity.entity_id)) is not None
+        and state.state == STATE_UNAVAILABLE
         for entity in area_guard_entities
     )
