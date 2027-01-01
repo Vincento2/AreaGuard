@@ -22,8 +22,13 @@ def add_sensor_entity(
         platform,
         unique_id,
         suggested_object_id=unique_id,
-        area_id=area_id,
     )
+
+    if area_id is not None:
+        entity_registry.async_update_entity(
+            entity_entry.entity_id,
+            area_id=area_id,
+        )
 
     attributes: dict[str, str] = {
         "friendly_name": unique_id.replace("_", " ").title(),
