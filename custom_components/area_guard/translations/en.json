@@ -1,3 +1,4 @@
+
 {
   "common": {
     "central_instance_name": "AreaGuard – Central",
@@ -20,6 +21,12 @@
     "missing_area_notification_message": "The Home Assistant area monitored by AreaGuard has been deleted or is no longer available.\n\nThis AreaGuard instance can no longer monitor that area. Assign a new area to the instance or remove it."
   },
   "config": {
+    "step": {
+      "user": {
+        "title": "AreaGuard",
+        "description": "Set up AreaGuard smart home monitoring."
+      }
+    },
     "abort": {
       "migration_failed": "The existing AreaGuard configuration could not be migrated. Please check the logs."
     }

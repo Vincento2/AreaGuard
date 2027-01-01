@@ -1,3 +1,4 @@
+
 {
   "common": {
     "central_instance_name": "AreaGuard – Zentral",
@@ -20,6 +21,12 @@
     "missing_area_notification_message": "Der von AreaGuard überwachte Home-Assistant-Bereich wurde gelöscht oder ist nicht mehr verfügbar.\n\nDie AreaGuard-Instanz kann diesen Bereich nicht mehr überwachen. Bitte weise der Instanz einen neuen Bereich zu oder entferne sie."
   },
   "config": {
+    "step": {
+      "user": {
+        "title": "AreaGuard",
+        "description": "Richte die Smart-Home-Überwachung mit AreaGuard ein."
+      }
+    },
     "abort": {
       "migration_failed": "Die bestehende AreaGuard-Konfiguration konnte nicht übernommen werden. Bitte prüfe die Protokolle."
     }
