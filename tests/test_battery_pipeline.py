@@ -1,11 +1,10 @@
-
 """End-to-end tests for the AreaGuard battery monitoring pipeline."""
 
 from typing import Any
 
 from homeassistant.helpers import entity_registry as er
 
-import custom_components.area_guard.modules.battery as battery_module
+import custom_components.area_guard.modules.base as base_module
 from custom_components.area_guard.const import (
     CONF_BATTERY_CRITICAL,
     CONF_BATTERY_WARNING,
@@ -58,8 +57,9 @@ async def test_battery_pipeline_forwards_real_home_assistant_state_changes(
     )
 
     # Use central scope so the test does not depend on room assignment.
+    # get_entry_settings is now resolved by the MonitoringModule base class.
     monkeypatch.setattr(
-        battery_module,
+        base_module,
         "get_entry_settings",
         lambda _entry: TEST_SETTINGS,
     )

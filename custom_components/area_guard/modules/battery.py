@@ -1,9 +1,8 @@
-
 """Battery monitoring module for AreaGuard."""
 
 import logging
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from homeassistant.core import Event, HomeAssistant, callback
@@ -16,10 +15,10 @@ from ..const import (
     DEFAULT_BATTERY_CRITICAL,
     DEFAULT_BATTERY_WARNING,
 )
+from ..data.context import AreaGuardAreaContext
 from ..data.data_manager import AreaGuardDataManager
 from ..data.inventory import Inventory
 from ..data.models import EntityRecord
-from ..helpers import get_entry_settings
 from .base import MonitoringModule
 
 _LOGGER = logging.getLogger(__name__)
@@ -29,7 +28,7 @@ BatteryDataListener = Callable[[BatteryData], None]
 
 
 class BatteryMonitoringModule(MonitoringModule):
-    """Monitor battery levels and device availability for one entry."""
+    """Monitor battery levels and device availability for one area."""
 
     module_id = "battery"
 
@@ -38,15 +37,23 @@ class BatteryMonitoringModule(MonitoringModule):
         hass: HomeAssistant,
         entry,
         data_manager: AreaGuardDataManager,
+        context: AreaGuardAreaContext | None = None,
     ) -> None:
         """Initialize the battery monitoring module."""
 
-        super().__init__(hass, entry)
+        super().__init__(
+            hass,
+            entry,
+            context,
+        )
 
         self.data_manager = data_manager
 
         self._battery_entities: dict[str, EntityRecord] = {}
-        self._device_entities_by_id: dict[str, tuple[EntityRecord, ...]] = {}
+        self._device_entities_by_id: dict[
+            str,
+            tuple[EntityRecord, ...],
+        ] = {}
         self._standalone_batteries: set[str] = set()
 
         self._unsub_inventory_listener: Callable[[], None] | None = None
@@ -94,8 +101,8 @@ class BatteryMonitoringModule(MonitoringModule):
             raise
 
         _LOGGER.debug(
-            "Battery monitoring initialized for entry %s with %s batteries",
-            self.entry.entry_id,
+            "Battery monitoring initialized for scope %s with %s batteries",
+            self.scope_id,
             len(self._battery_entities),
         )
 
@@ -191,9 +198,9 @@ class BatteryMonitoringModule(MonitoringModule):
         self,
         entity: EntityRecord,
         inventory: Inventory,
-        settings: dict[str, Any],
+        settings: Mapping[str, Any],
     ) -> bool:
-        """Check whether an entity belongs to this AreaGuard entry."""
+        """Check whether an entity belongs to this monitoring instance."""
 
         if entity.platform == "mobile_app":
             return False
@@ -237,7 +244,7 @@ class BatteryMonitoringModule(MonitoringModule):
             self._unsub_state_listener()
             self._unsub_state_listener = None
 
-        settings = get_entry_settings(self.entry)
+        settings = self.settings
 
         battery_entities: dict[str, EntityRecord] = {}
         device_entities_by_id: dict[
@@ -296,9 +303,9 @@ class BatteryMonitoringModule(MonitoringModule):
             )
 
         _LOGGER.debug(
-            "Battery inventory refreshed for entry %s: "
+            "Battery inventory refreshed for scope %s: "
             "%s batteries, %s devices, %s tracked entities",
-            self.entry.entry_id,
+            self.scope_id,
             len(battery_entities),
             len(device_entities_by_id),
             len(monitored_entity_ids),
@@ -307,7 +314,7 @@ class BatteryMonitoringModule(MonitoringModule):
     def _calculate_data(self) -> BatteryData:
         """Calculate battery levels, offline states and recovery readiness."""
 
-        settings = get_entry_settings(self.entry)
+        settings = self.settings
 
         warning_threshold = settings.get(
             CONF_BATTERY_WARNING,
@@ -497,6 +504,6 @@ class BatteryMonitoringModule(MonitoringModule):
                 listener(new_data)
             except Exception:
                 _LOGGER.exception(
-                    "Battery monitoring listener failed for entry %s",
-                    self.entry.entry_id,
+                    "Battery monitoring listener failed for scope %s",
+                    self.scope_id,
                 )

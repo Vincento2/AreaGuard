@@ -1,6 +1,9 @@
 {
   "common": {
     "central_instance_name": "AreaGuard – Zentral",
+    "area_instance_name": "AreaGuard – {area}",
+    "notification_mode_global": "Global – für alle Überwachungsinstanzen",
+    "notification_mode_per_area": "Individuell pro Überwachungsinstanz",
     "test_notification_title": "AreaGuard",
     "test_notification_message": "Die Testbenachrichtigung wurde erfolgreich gesendet.",
     "notification_battery_warning_title": "AreaGuard – Batteriewarnung",
@@ -14,50 +17,55 @@
     "notification_battery_recovery_title": "AreaGuard – Batteriestand wieder normal",
     "notification_battery_recovery_message": "Der Batteriestand von {name} liegt wieder im normalen Bereich ({level} {unit}).",
     "missing_area_notification_title": "AreaGuard – Konfigurationsfehler",
-    "missing_area_notification_message": "Der von AreaGuard überwachte Home-Assistant-Bereich wurde gelöscht oder ist nicht mehr verfügbar.\n\nDie AreaGuard-Instanz kann diesen Bereich nicht mehr überwachen. Bitte weise der Instanz einen neuen Bereich zu oder entferne sie.",
-    "area_instance_name": "AreaGuard – {area}"
+    "missing_area_notification_message": "Der von AreaGuard überwachte Home-Assistant-Bereich wurde gelöscht oder ist nicht mehr verfügbar.\n\nDie AreaGuard-Instanz kann diesen Bereich nicht mehr überwachen. Bitte weise der Instanz einen neuen Bereich zu oder entferne sie."
   },
   "config": {
-    "step": {
-      "user": {
-        "title": "Überwachungsart auswählen",
-        "description": "Wähle, ob AreaGuard einen einzelnen Bereich oder zentral alle Batteriegeräte überwachen soll.",
-        "data": {
-          "is_central": "Zentrale Batterieüberwachung",
-          "area_id": "Bereich"
+    "abort": {
+      "migration_failed": "Die bestehende AreaGuard-Konfiguration konnte nicht übernommen werden. Bitte prüfe die Protokolle."
+    }
+  },
+  "config_subentries": {
+    "area": {
+      "entry_type": "Überwachungsinstanz",
+      "initiate_flow": {
+        "user": "Überwachungsinstanz hinzufügen",
+        "reconfigure": "Überwachungsinstanz bearbeiten"
+      },
+      "step": {
+        "user": {
+          "title": "Neue Überwachungsinstanz",
+          "description": "Aktiviere die Zentralüberwachung für alle Bereiche. Ist sie ausgeschaltet, kannst du darunter einen einzelnen Home-Assistant-Bereich auswählen.",
+          "data": {
+            "is_central": "Zentralüberwachung",
+            "area_id": "Home-Assistant-Bereich",
+            "notifications_enabled": "Benachrichtigungen aktivieren",
+            "notification_service": "Benachrichtigungsdienst",
+            "notify_battery_warning": "Batteriewarnungen",
+            "notify_battery_critical": "Kritische Batteriewarnungen",
+            "notify_offline": "Meldungen bei nicht erreichbaren Geräten oder Batteriesensoren",
+            "notify_recovery": "Meldungen bei wieder erreichbaren Geräten und normalem Batteriestand"
+          }
+        },
+        "reconfigure": {
+          "title": "Überwachungsinstanz bearbeiten",
+          "description": "Ändere die Zentralüberwachung oder den zu überwachenden Home-Assistant-Bereich.",
+          "data": {
+            "is_central": "Zentralüberwachung",
+            "area_id": "Home-Assistant-Bereich",
+            "notifications_enabled": "Benachrichtigungen aktivieren",
+            "notification_service": "Benachrichtigungsdienst",
+            "notify_battery_warning": "Batteriewarnungen",
+            "notify_battery_critical": "Kritische Batteriewarnungen",
+            "notify_offline": "Meldungen bei nicht erreichbaren Geräten oder Batteriesensoren",
+            "notify_recovery": "Meldungen bei wieder erreichbaren Geräten und normalem Batteriestand"
+          }
         }
       },
-      "name": {
-        "title": "AreaGuard-Instanz benennen",
-        "description": "Lege einen Namen für diese AreaGuard-Instanz fest.",
-        "data": {
-          "name": "Name"
-        }
-      },
-      "battery": {
-        "title": "Überwachung konfigurieren",
-        "description": "Lege die Batterieschwellen fest und entscheide, ob die Geräteverfügbarkeit überwacht werden soll.",
-        "data": {
-          "battery_warning": "Batteriewarnung ab",
-          "battery_critical": "Kritischer Batteriestand ab",
-          "monitor_availability": "Geräteverfügbarkeit überwachen"
-        }
-      },
-      "notifications": {
-        "title": "Benachrichtigungen konfigurieren",
-        "description": "Lege fest, ob und über welchen Benachrichtigungsdienst AreaGuard dich über Batterie- und Geräteverfügbarkeitsereignisse informieren soll.",
-        "data": {
-          "notifications_enabled": "Benachrichtigungen aktivieren",
-          "notification_service": "Benachrichtigungsdienst",
-          "notify_battery_warning": "Batteriewarnungen",
-          "notify_battery_critical": "Kritische Batteriewarnungen",
-          "notify_offline": "Meldungen bei nicht erreichbaren Geräten oder Batteriesensoren",
-          "notify_recovery": "Meldungen bei wieder erreichbaren Geräten und normalem Batteriestand"
-        }
+      "error": {
+        "area_not_found": "Der ausgewählte Home-Assistant-Bereich ist nicht mehr verfügbar. Bitte wähle einen anderen Bereich.",
+        "area_already_monitored": "Diese Überwachungsinstanz ist bereits eingerichtet. Ein Bereich kann nur einmal überwacht werden; die Zentralüberwachung kann nur einmal angelegt werden.",
+        "no_notification_service": "Bitte wähle einen gültigen Benachrichtigungsdienst oder deaktiviere die Benachrichtigungen."
       }
-    },
-    "error": {
-      "invalid_thresholds": "Der kritische Batteriewert muss kleiner als der Warnwert sein."
     }
   },
   "options": {
@@ -65,29 +73,32 @@
       "init": {
         "title": "AreaGuard-Einstellungen",
         "menu_options": {
-          "general": "Allgemeine Einstellungen",
-          "notifications": "Benachrichtigungen"
+          "monitoring": "Überwachung",
+          "notifications": "Benachrichtigungen",
+          "test_notification": "Testbenachrichtigung senden"
         }
       },
-      "general": {
-        "title": "Allgemeine Einstellungen",
+      "monitoring": {
+        "title": "Überwachung",
+        "description": "Konfiguriere die globalen Überwachungseinstellungen. Einzelne Überwachungsinstanzen können davon abweichende Einstellungen verwenden.",
         "data": {
-          "name": "Name",
-          "area_id": "Bereich",
+          "battery_monitoring_enabled": "Batterieüberwachung aktivieren",
           "battery_warning": "Batteriewarnung ab",
           "battery_critical": "Kritischer Batteriestand ab",
-          "monitor_availability": "Geräteverfügbarkeit überwachen"
+          "monitor_availability": "Geräteverfügbarkeit überwachen",
+          "health_score_enabled": "Health Score aktivieren"
         }
       },
       "notifications": {
         "title": "Benachrichtigungen",
-        "menu_options": {
-          "notification_settings": "Benachrichtigungseinstellungen",
-          "test_notification": "Testbenachrichtigung senden"
+        "description": "Lege fest, ob Benachrichtigungen global oder individuell pro Überwachungsinstanz konfiguriert werden.",
+        "data": {
+          "notification_mode": "Benachrichtigungsmodus"
         }
       },
-      "notification_settings": {
-        "title": "Benachrichtigungseinstellungen",
+      "global_notifications": {
+        "title": "Globale Benachrichtigungen",
+        "description": "Diese Einstellungen gelten für alle Überwachungsinstanzen, die globale Benachrichtigungen verwenden.",
         "data": {
           "notifications_enabled": "Benachrichtigungen aktivieren",
           "notification_service": "Benachrichtigungsdienst",
@@ -105,7 +116,8 @@
     "abort": {
       "test_notification_sent": "Testbenachrichtigung wurde gesendet.",
       "no_notification_service": "Bitte wähle zuerst einen Benachrichtigungsdienst aus.",
-      "notifications_disabled": "Bitte aktiviere zuerst die Benachrichtigungen."
+      "notifications_disabled": "Bitte aktiviere zuerst die Benachrichtigungen.",
+      "notifications_are_per_area": "Testbenachrichtigungen können nur im globalen Benachrichtigungsmodus versendet werden."
     },
     "error": {
       "invalid_thresholds": "Der kritische Batteriewert muss kleiner als der Warnwert sein."

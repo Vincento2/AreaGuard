@@ -1,4 +1,3 @@
-
 """Tests for the AreaGuard battery monitoring module."""
 
 from collections.abc import Callable
@@ -8,7 +7,7 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 
-import custom_components.area_guard.modules.battery as battery_module
+import custom_components.area_guard.modules.base as base_module
 from custom_components.area_guard.const import (
     CONF_AREA_ID,
     CONF_BATTERY_CRITICAL,
@@ -252,8 +251,9 @@ def create_module(
     if settings:
         effective_settings.update(settings)
 
+    # Settings are now resolved by MonitoringModule in base.py.
     monkeypatch.setattr(
-        battery_module,
+        base_module,
         "get_entry_settings",
         lambda _entry: effective_settings,
     )

@@ -1,4 +1,3 @@
-
 """AreaGuard sensor platform."""
 
 from homeassistant.components.sensor import SensorEntity
@@ -15,8 +14,11 @@ from .const import (
     CONF_IS_CENTRAL,
     CONF_MONITOR_AVAILABILITY,
 )
-from .helpers import get_entry_settings
+from .data.context import AreaGuardAreaContext
 from .coordinator_adapter import AreaGuardCoordinatorAdapter
+
+
+CENTRAL_AREA_NAME = "Zentral"
 
 
 async def async_setup_entry(
@@ -24,25 +26,65 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up AreaGuard sensors."""
+    """Set up AreaGuard sensors for all active monitoring contexts."""
 
-    coordinator: AreaGuardCoordinatorAdapter = hass.data[DOMAIN][entry.entry_id]
+    runtime = entry.runtime_data
 
-    entities = [
-        AreaGuardBatteryCountSensor(coordinator, entry),
-        AreaGuardBatteryWarningSensor(coordinator, entry),
-        AreaGuardBatteryCriticalSensor(coordinator, entry),
-    ]
+    if runtime is None:
+        raise RuntimeError(
+            "AreaGuard runtime is not initialized"
+        )
 
-    settings = get_entry_settings(entry)
+    registered_subentries = getattr(entry, "subentries", {})
 
-    if settings.get(CONF_MONITOR_AVAILABILITY, True):
-        entities.extend([
-            AreaGuardOfflineBatterySensor(coordinator, entry),
-            AreaGuardOfflineDeviceSensor(coordinator, entry),
-        ])
+    for runtime_id, area_context in runtime.area_contexts.items():
+        coordinator = runtime.coordinators.get(runtime_id)
 
-    async_add_entities(entities)
+        # A context without an active battery coordinator has no
+        # battery sensors to register.
+        if coordinator is None:
+            continue
+
+        entities = [
+            AreaGuardBatteryCountSensor(
+                coordinator,
+                entry,
+                area_context,
+            ),
+            AreaGuardBatteryWarningSensor(
+                coordinator,
+                entry,
+                area_context,
+            ),
+            AreaGuardBatteryCriticalSensor(
+                coordinator,
+                entry,
+                area_context,
+            ),
+        ]
+
+        if area_context.data.get(CONF_MONITOR_AVAILABILITY, True):
+            entities.extend([
+                AreaGuardOfflineBatterySensor(
+                    coordinator,
+                    entry,
+                    area_context,
+                ),
+                AreaGuardOfflineDeviceSensor(
+                    coordinator,
+                    entry,
+                    area_context,
+                ),
+            ])
+
+        if runtime_id in registered_subentries:
+            async_add_entities(
+                entities,
+                config_subentry_id=runtime_id,
+            )
+        else:
+            # Transitional compatibility for legacy ConfigEntries.
+            async_add_entities(entities)
 
 
 class AreaGuardBaseSensor(CoordinatorEntity, SensorEntity):
@@ -56,24 +98,26 @@ class AreaGuardBaseSensor(CoordinatorEntity, SensorEntity):
         self,
         coordinator: AreaGuardCoordinatorAdapter,
         entry: ConfigEntry,
+        area_context: AreaGuardAreaContext,
     ) -> None:
         """Initialize the sensor."""
 
         super().__init__(coordinator)
 
         self._entry = entry
+        self._area_context = area_context
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Group all sensors of this AreaGuard entry into one device."""
+        """Group all sensors of this monitoring instance into one device."""
 
-        settings = get_entry_settings(self._entry)
+        settings = self._area_context.data
 
         device_info = {
             "identifiers": {
-                (DOMAIN, self._entry.entry_id),
+                (DOMAIN, self._area_context.entry_id),
             },
-            "name": f"AreaGuard – {self._entry.title}",
+            "name": f"AreaGuard – {self._area_context.title}",
             "manufacturer": "AreaGuard",
             "model": "Area Monitoring",
         }
@@ -85,7 +129,7 @@ class AreaGuardBaseSensor(CoordinatorEntity, SensorEntity):
                 (
                     area
                     for area in area_registry.areas.values()
-                    if area.name.casefold() == "zentral"
+                    if area.name.casefold() == CENTRAL_AREA_NAME.casefold()
                 ),
                 None,
             )
@@ -106,7 +150,7 @@ class AreaGuardBaseSensor(CoordinatorEntity, SensorEntity):
     def extra_state_attributes(self):
         """Expose metadata and battery details for card discovery."""
 
-        settings = get_entry_settings(self._entry)
+        settings = self._area_context.data
         area_id = settings.get(CONF_AREA_ID)
 
         area_registry = ar.async_get(self.hass)
@@ -115,11 +159,11 @@ class AreaGuardBaseSensor(CoordinatorEntity, SensorEntity):
         is_central = settings.get(CONF_IS_CENTRAL, False)
 
         attributes = {
-            "area_guard_entry_id": self._entry.entry_id,
+            "area_guard_entry_id": self._area_context.entry_id,
             "area_guard_area_id": area_id,
             "area_guard_area_name": area.name if area else None,
             "area_guard_area_exists": is_central or area is not None,
-            "area_guard_instance_name": self._entry.title,
+            "area_guard_instance_name": self._area_context.title,
             "area_guard_sensor_type": self._sensor_type,
             "area_guard_is_central": is_central,
         }
@@ -146,9 +190,11 @@ class AreaGuardBatteryCountSensor(AreaGuardBaseSensor):
     _sensor_type = "battery_count"
     _data_key = "battery_count"
 
-    def __init__(self, coordinator, entry):
-        super().__init__(coordinator, entry)
-        self._attr_unique_id = f"{entry.entry_id}_battery_count"
+    def __init__(self, coordinator, entry, area_context):
+        super().__init__(coordinator, entry, area_context)
+        self._attr_unique_id = (
+            f"{area_context.entry_id}_battery_count"
+        )
 
 
 class AreaGuardBatteryWarningSensor(AreaGuardBaseSensor):
@@ -159,9 +205,11 @@ class AreaGuardBatteryWarningSensor(AreaGuardBaseSensor):
     _sensor_type = "battery_warnings"
     _data_key = "warning_count"
 
-    def __init__(self, coordinator, entry):
-        super().__init__(coordinator, entry)
-        self._attr_unique_id = f"{entry.entry_id}_battery_warnings"
+    def __init__(self, coordinator, entry, area_context):
+        super().__init__(coordinator, entry, area_context)
+        self._attr_unique_id = (
+            f"{area_context.entry_id}_battery_warnings"
+        )
 
 
 class AreaGuardBatteryCriticalSensor(AreaGuardBaseSensor):
@@ -172,9 +220,11 @@ class AreaGuardBatteryCriticalSensor(AreaGuardBaseSensor):
     _sensor_type = "battery_critical"
     _data_key = "critical_count"
 
-    def __init__(self, coordinator, entry):
-        super().__init__(coordinator, entry)
-        self._attr_unique_id = f"{entry.entry_id}_battery_critical"
+    def __init__(self, coordinator, entry, area_context):
+        super().__init__(coordinator, entry, area_context)
+        self._attr_unique_id = (
+            f"{area_context.entry_id}_battery_critical"
+        )
 
 
 class AreaGuardOfflineBatterySensor(AreaGuardBaseSensor):
@@ -185,9 +235,11 @@ class AreaGuardOfflineBatterySensor(AreaGuardBaseSensor):
     _sensor_type = "offline_batteries"
     _data_key = "offline_battery_count"
 
-    def __init__(self, coordinator, entry):
-        super().__init__(coordinator, entry)
-        self._attr_unique_id = f"{entry.entry_id}_offline_batteries"
+    def __init__(self, coordinator, entry, area_context):
+        super().__init__(coordinator, entry, area_context)
+        self._attr_unique_id = (
+            f"{area_context.entry_id}_offline_batteries"
+        )
 
 
 class AreaGuardOfflineDeviceSensor(AreaGuardBaseSensor):
@@ -197,6 +249,8 @@ class AreaGuardOfflineDeviceSensor(AreaGuardBaseSensor):
     _sensor_type = "offline_devices"
     _data_key = "offline_device_count"
 
-    def __init__(self, coordinator, entry):
-        super().__init__(coordinator, entry)
-        self._attr_unique_id = f"{entry.entry_id}_offline_devices"
+    def __init__(self, coordinator, entry, area_context):
+        super().__init__(coordinator, entry, area_context)
+        self._attr_unique_id = (
+            f"{area_context.entry_id}_offline_devices"
+        )

@@ -1,4 +1,3 @@
-
 """Compatibility adapter between monitoring modules and AreaGuard entities."""
 
 import logging
@@ -26,19 +25,21 @@ class AreaGuardCoordinatorAdapter(
         hass: HomeAssistant,
         entry: ConfigEntry,
         battery_module: BatteryMonitoringModule,
+        coordinator_id: str | None = None,
     ) -> None:
         """Initialize the coordinator adapter."""
 
         self.entry = entry
         self.battery_module = battery_module
 
+        self.coordinator_id = coordinator_id or entry.entry_id
         self._unsub_module_listener = None
 
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
-            name=f"{DOMAIN}_{entry.entry_id}",
+            name=f"{DOMAIN}_{self.coordinator_id}",
             update_method=self._async_update_data,
             update_interval=None,
         )
@@ -57,10 +58,10 @@ class AreaGuardCoordinatorAdapter(
 
         try:
             # The battery module has already calculated its initial data.
-            # No config-entry first refresh is needed here.
             self.async_set_updated_data(
                 self.battery_module.data
             )
+
         except Exception:
             self._unsub_module_listener()
             self._unsub_module_listener = None
@@ -95,6 +96,7 @@ async def async_setup_area_guard_coordinator_adapter(
     hass: HomeAssistant,
     entry: ConfigEntry,
     battery_module: BatteryMonitoringModule,
+    coordinator_id: str | None = None,
 ) -> AreaGuardCoordinatorAdapter:
     """Create and initialize the coordinator adapter."""
 
@@ -102,6 +104,7 @@ async def async_setup_area_guard_coordinator_adapter(
         hass,
         entry,
         battery_module,
+        coordinator_id=coordinator_id,
     )
 
     await coordinator.async_setup()

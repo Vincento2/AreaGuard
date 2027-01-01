@@ -1,4 +1,3 @@
-
 """AreaGuard notification handling."""
 
 import asyncio
@@ -23,6 +22,7 @@ from .const import (
     DEFAULT_NOTIFY_OFFLINE,
     DEFAULT_NOTIFY_RECOVERY,
 )
+from .data.context import AreaGuardAreaContext
 from .helpers import get_entry_settings
 from .coordinator_adapter import AreaGuardCoordinatorAdapter
 from .translation_helper import async_get_translation
@@ -35,13 +35,22 @@ async def async_setup_notifications(
     hass: HomeAssistant,
     entry: ConfigEntry,
     coordinator: AreaGuardCoordinatorAdapter,
+    context: AreaGuardAreaContext | None = None,
 ):
     """Set up persistent battery and availability notifications."""
+
+    # Keep the previous storage identifier so existing notification
+    # states survive the migration to config subentries.
+    instance_id = (
+        context.entry_id
+        if context is not None
+        else entry.entry_id
+    )
 
     store = Store(
         hass,
         1,
-        f"{DOMAIN}_{entry.entry_id}_notifications",
+        f"{DOMAIN}_{instance_id}_notifications",
     )
 
     stored_data = await store.async_load() or {}
@@ -57,8 +66,12 @@ async def async_setup_notifications(
     processing_lock = asyncio.Lock()
 
     def get_settings():
-        """Return the current effective AreaGuard settings."""
+        """Return the effective settings for this monitoring instance."""
 
+        if context is not None:
+            return context.data
+
+        # Temporary compatibility for the previous ConfigEntry setup.
         return get_entry_settings(entry)
 
     def get_battery_details(data):

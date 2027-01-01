@@ -1,6 +1,9 @@
 {
   "common": {
     "central_instance_name": "AreaGuard – Central",
+    "area_instance_name": "AreaGuard – {area}",
+    "notification_mode_global": "Global – all monitoring instances",
+    "notification_mode_per_area": "Individually per monitoring instance",
     "test_notification_title": "AreaGuard",
     "test_notification_message": "The test notification was sent successfully.",
     "notification_battery_warning_title": "AreaGuard – Battery warning",
@@ -14,50 +17,55 @@
     "notification_battery_recovery_title": "AreaGuard – Battery level back to normal",
     "notification_battery_recovery_message": "The battery level of {name} is back in the normal range ({level} {unit}).",
     "missing_area_notification_title": "AreaGuard – Configuration error",
-    "missing_area_notification_message": "The Home Assistant area monitored by AreaGuard has been deleted or is no longer available.\n\nThis AreaGuard instance can no longer monitor that area. Assign a new area to the instance or remove it.",
-    "area_instance_name": "AreaGuard – {area}"
+    "missing_area_notification_message": "The Home Assistant area monitored by AreaGuard has been deleted or is no longer available.\n\nThis AreaGuard instance can no longer monitor that area. Assign a new area to the instance or remove it."
   },
   "config": {
-    "step": {
-      "user": {
-        "title": "Select monitoring type",
-        "description": "Choose whether AreaGuard should monitor a single area or all battery devices centrally.",
-        "data": {
-          "is_central": "Central battery monitoring",
-          "area_id": "Area"
+    "abort": {
+      "migration_failed": "The existing AreaGuard configuration could not be migrated. Please check the logs."
+    }
+  },
+  "config_subentries": {
+    "area": {
+      "entry_type": "Monitoring instance",
+      "initiate_flow": {
+        "user": "Add monitoring instance",
+        "reconfigure": "Edit monitoring instance"
+      },
+      "step": {
+        "user": {
+          "title": "New monitoring instance",
+          "description": "Enable central monitoring to monitor all areas. When it is disabled, you can select an individual Home Assistant area below.",
+          "data": {
+            "is_central": "Central monitoring",
+            "area_id": "Home Assistant area",
+            "notifications_enabled": "Enable notifications",
+            "notification_service": "Notification service",
+            "notify_battery_warning": "Battery warnings",
+            "notify_battery_critical": "Critical battery alerts",
+            "notify_offline": "Notifications for unavailable devices or battery sensors",
+            "notify_recovery": "Notifications when devices recover or battery levels return to normal"
+          }
+        },
+        "reconfigure": {
+          "title": "Edit monitoring instance",
+          "description": "Change central monitoring or the monitored Home Assistant area.",
+          "data": {
+            "is_central": "Central monitoring",
+            "area_id": "Home Assistant area",
+            "notifications_enabled": "Enable notifications",
+            "notification_service": "Notification service",
+            "notify_battery_warning": "Battery warnings",
+            "notify_battery_critical": "Critical battery alerts",
+            "notify_offline": "Notifications for unavailable devices or battery sensors",
+            "notify_recovery": "Notifications when devices recover or battery levels return to normal"
+          }
         }
       },
-      "name": {
-        "title": "Name this AreaGuard instance",
-        "description": "Choose a name for this AreaGuard instance.",
-        "data": {
-          "name": "Name"
-        }
-      },
-      "battery": {
-        "title": "Configure monitoring",
-        "description": "Set the battery thresholds and choose whether device availability should be monitored.",
-        "data": {
-          "battery_warning": "Battery warning threshold",
-          "battery_critical": "Critical battery threshold",
-          "monitor_availability": "Monitor device availability"
-        }
-      },
-      "notifications": {
-        "title": "Configure notifications",
-        "description": "Choose whether and how AreaGuard should notify you about battery and device availability events.",
-        "data": {
-          "notifications_enabled": "Enable notifications",
-          "notification_service": "Notification service",
-          "notify_battery_warning": "Battery warnings",
-          "notify_battery_critical": "Critical battery alerts",
-          "notify_offline": "Notifications for unavailable devices or battery sensors",
-          "notify_recovery": "Notifications when devices recover or battery levels return to normal"
-        }
+      "error": {
+        "area_not_found": "The selected Home Assistant area is no longer available. Please select another area.",
+        "area_already_monitored": "This monitoring instance is already configured. An area can only be monitored once, and central monitoring can only be created once.",
+        "no_notification_service": "Please select a valid notification service or disable notifications."
       }
-    },
-    "error": {
-      "invalid_thresholds": "The critical battery threshold must be lower than the warning threshold."
     }
   },
   "options": {
@@ -65,29 +73,32 @@
       "init": {
         "title": "AreaGuard settings",
         "menu_options": {
-          "general": "General settings",
-          "notifications": "Notifications"
+          "monitoring": "Monitoring",
+          "notifications": "Notifications",
+          "test_notification": "Send test notification"
         }
       },
-      "general": {
-        "title": "General settings",
+      "monitoring": {
+        "title": "Monitoring",
+        "description": "Configure the global monitoring settings. Individual monitoring instances can use different settings.",
         "data": {
-          "name": "Name",
-          "area_id": "Area",
+          "battery_monitoring_enabled": "Enable battery monitoring",
           "battery_warning": "Battery warning threshold",
           "battery_critical": "Critical battery threshold",
-          "monitor_availability": "Monitor device availability"
+          "monitor_availability": "Monitor device availability",
+          "health_score_enabled": "Enable Health Score"
         }
       },
       "notifications": {
         "title": "Notifications",
-        "menu_options": {
-          "notification_settings": "Notification settings",
-          "test_notification": "Send test notification"
+        "description": "Choose whether notifications are configured globally or individually for each monitoring instance.",
+        "data": {
+          "notification_mode": "Notification mode"
         }
       },
-      "notification_settings": {
-        "title": "Notification settings",
+      "global_notifications": {
+        "title": "Global notifications",
+        "description": "These settings apply to all monitoring instances that use global notifications.",
         "data": {
           "notifications_enabled": "Enable notifications",
           "notification_service": "Notification service",
@@ -105,7 +116,8 @@
     "abort": {
       "test_notification_sent": "Test notification sent successfully.",
       "no_notification_service": "Please select a notification service first.",
-      "notifications_disabled": "Please enable notifications first."
+      "notifications_disabled": "Please enable notifications first.",
+      "notifications_are_per_area": "Test notifications can only be sent when using global notification mode."
     },
     "error": {
       "invalid_thresholds": "The critical battery threshold must be lower than the warning threshold."
